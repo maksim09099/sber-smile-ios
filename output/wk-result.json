@@ -1,0 +1,1 @@
+{"ok":false,"error":"Error: Video/model initialization: ◎Посмотри прямо в камеруДержи телефон на уровне глаз и на секунду замри.","diagnostics":{"phase":"align","requested":false,"stream":[{"state":"live","muted":false}],"size":[640,480],"ready":4,"bridge":true,"origin":"capacitor://localhost"},"ui":"◎Посмотри прямо в камеруДержи телефон на уровне глаз и на секунду замри."}
