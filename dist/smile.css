@@ -370,3 +370,5 @@ dialog.registration-sheet{color-scheme:dark;--capture-ink:#030c12;--capture-lime
   .native-ios .phone-scroll{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 }
 .native-ios dialog{max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:calc(100dvh - env(safe-area-inset-top) - 10px)}
+
+#visit-kind{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--surface);font:inherit}

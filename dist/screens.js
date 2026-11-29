@@ -7,8 +7,25 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   const state=getState;
   const daySet=()=>new Set(state().events.map(e=>e.day));
   const days=()=>daySet().size;
-  const explored=()=>new Set(state().events.map(e=>e.kind)).size;
-  const balance=()=>days()?300+(days()-1)*10+(explored()>=3?50:0):0;
+  const levels=['Льдинка','Снежинка','Иней','Айсберг','Алмаз'];
+  const levelIndex=()=>Math.min(levels.length-1,Math.floor(days()/3));
+  function placesByDay(){
+    const visits=new Map();
+    for(const event of state().events){
+      if(!event.placeKey)continue;
+      if(!visits.has(event.day))visits.set(event.day,new Set());
+      visits.get(event.day).add(event.placeKey);
+    }
+    return visits;
+  }
+  function balance(){
+    const count=days();
+    if(!count)return 0;
+    const diamondDays=Math.max(0,count-11);
+    const challengeDays=[...placesByDay().values()].filter(places=>places.size>=3).length;
+    const oldKinds=new Set(state().events.filter(e=>e.placeKey===undefined).map(e=>e.kind));
+    return 300+(count-1)*10+diamondDays*10+challengeDays*50+(oldKinds.size>=3?50:0)+(duoDone()?100:0);
+  }
   const fmt=n=>new Intl.NumberFormat('ru-RU').format(n);
   const name=()=>escapeHTML(state().nickname||'Алина');
   const filters={award:'Все',rank:'Друзья',limit:9};
@@ -40,8 +57,8 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   }
   function welcome(){
     return `<section class="arrival">
-      <div class="arrival-art" aria-hidden="true"><span class="ice-friend">${sticker('ice')}</span><span class="halo"></span>${sticker()}<span class="float-tag tag-earn">+300 Б за улыбку</span><span class="float-tag tag-streak">Стрик 7 дней</span></div>
-      <div class="arrival-title"><div class="cover-credit"><span>HACK the ICE · ТРЕК №1</span><span>СБЕР · Оплата улыбкой</span></div><h1><span class="mobile-copy">СБЕР УЛЫБКА</span><span class="desk-copy">Взломай лёд<br>платежей</span></h1><p>Smile Pay превращает оплату улыбкой в ежедневную игру. Выбирай квесты, собирай баллы и открывай награды.</p></div>
+      <div class="arrival-art" aria-hidden="true"><span class="ice-friend">${sticker('ice')}</span><span class="halo"></span>${sticker()}<span class="float-tag tag-earn">+300 ₽ в игре</span><span class="float-tag tag-streak">Стрик 7 дней</span></div>
+      <div class="arrival-title"><div class="cover-credit"><span>HACK the ICE · ТРЕК №1</span><span>СБЕР · Оплата улыбкой</span></div><h1><span class="mobile-copy">СБЕР УЛЫБКА</span><span class="desk-copy">Взломай лёд<br>платежей</span></h1><p>Знакомься, это Ули. Отмечай оплаты улыбкой, собирай достижения и расти вместе с ним от Льдинки до Алмаза.</p></div>
       <div class="arrival-foot">${link('setup','Начать играть <span aria-hidden="true">↗</span>','pill dark-pill')}${btn('existing','У меня уже есть биометрия','pill glass-pill')}</div>
       <nav class="entry-links" aria-label="Изучить приложение">
         ${link('quests',icon('target')+'<span>Квесты<small>Выбрать личную цель</small></span><b>↗</b>')}
@@ -52,28 +69,27 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   }
   function setup(){
     const seen=!!state().facePractice,card=!!state().preferredCard;
+    const profile=!!(state().nickname||state().entered||seen||card);
+    const step=!profile?1:!seen?2:3;
     const row=(i,title,detail,action,done,current,extra='')=>btn(action,`<i class="step-num ${done?'checked':''}">${done?icon('check'):i}</i><span><strong>${title}</strong><small>${detail}</small></span>${extra}`,'setup-row '+(current?'current':''),current?'aria-current="step"':done?`aria-label="${title}, шаг выполнен"`:'');
-    return `<section class="setup-view"><div class="setup-progress">${link('welcome','‹','round-action back-arrow')}<div><i></i><i></i><i class="${seen?'':'pending'}"></i></div><small>Шаг ${seen?3:2} из 3</small></div>
+    return `<section class="setup-view"><div class="setup-progress">${link('welcome','‹','round-action back-arrow')}<div>${[1,2,3].map(i=>`<i class="${i>step?'pending':''}"></i>`).join('')}</div><small>Шаг ${step} из 3</small></div>
       <h1>Подключи улыбку<br>за 30 секунд</h1><p class="lead-copy">Три коротких шага — и можно платить без карты и телефона.</p>
-      <div class="setup-steps">${row(1,'Мой профиль','Имя и настройки','editname',true,false)}${row(2,'Сдай биометрию','Четыре движения перед камерой','registration',seen,!seen,icon('scan'))}${row(3,'Выбери карту',card?escapeHTML(state().preferredCard):'Сбера или другого банка','choosecard',card,seen&&!card)}</div>
-      <div class="welcome-bonus">${sticker('ink')}<span><strong>+300 Б</strong><small>за первую отметку об оплате</small></span></div>
-      <div class="setup-foot">${btn(seen?(card?'finishsetup':'choosecard'):'registration',seen?(card?'Готово, начать':'Выбрать карту'):'Подключить улыбку','pill green-pill')}${btn('privacy','Как это безопасно?','footnote-btn')}</div></section>`;
+      <div class="setup-steps">${row(1,'Сбер ID',profile?'Игровой профиль · '+name():'Выбери имя в игре','editname',profile,step===1)}${row(2,'Сдай биометрию','Четыре движения перед камерой','registration',seen,step===2,icon('scan'))}${row(3,'Выбери карту',card?escapeHTML(state().preferredCard):'Сбера или другого банка','choosecard',card,step===3&&!card)}</div>
+      <div class="welcome-bonus">${sticker('ink')}<span><strong>+300 ₽</strong><small>на игровой счёт за первую отметку</small></span></div>
+      <div class="setup-foot">${btn(!profile?'editname':!seen?'registration':!card?'choosecard':'finishsetup',!profile?'Создать игровой профиль':!seen?'Открыть камеру':!card?'Выбрать карту':'Готово, начать','pill green-pill')}${btn('privacy','Как это безопасно?','footnote-btn')}</div></section>`;
   }
   function rhythm(){
     const current=today(), first=current-(new Date(current*86400000).getUTCDay()+6)%7, marks=daySet();
     return `<div class="rhythm-head"><strong>${icon('flame')} Стрик</strong><span>${streak()} дн. подряд</span></div><div class="rhythm-week">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((d,i)=>`<span class="${marks.has(first+i)?'marked ':''}${first+i===current?'now':''}">${d}<b>${marks.has(first+i)?'✓':'·'}</b></span>`).join('')}</div>`;
   }
   function questTile(){
-    const s=state(), withGoal=!!s.goal&&!goalExpired()&&!goalDone();
-    const count=withGoal?goalDays():explored();
-    const max=withGoal?s.goal.target:3;
-    const label=withGoal?({shop:'За продуктами',coffee:'Утренний кофе',food:'Обед по пути'})[s.goal.kind]:'Улыбнись в 3 разных местах';
-    return btn(withGoal?'markSheet':'questinfo',`${chip('Челлендж дня')}<strong>${label}</strong><span class="quest-bottom"><span class="short-meter">${Array.from({length:max},(_,i)=>`<i class="${i<count?'done':''}"></i>`).join('')}</span><small>${Math.min(count,max)} из ${max}</small><b>${withGoal?'Цель':count>=max?'✓':'+50 Б'}</b></span>`,'quest-panel');
+    const count=Math.min(3,placesByDay().get(today())?.size||0);
+    return btn('questinfo',`${chip('Челлендж дня')}<strong>Улыбнись в 3 разных местах</strong><span class="quest-bottom"><span class="short-meter">${[0,1,2].map(i=>`<i class="${i<count?'done':''}"></i>`).join('')}</span><small>${count} из 3</small><b>${count===3?'✓':'+50 ₽'}</b></span>`,'quest-panel');
   }
   function home(){
-    const n=days(),lvl=1+Math.floor(n/3),pct=Math.round(n%3*100/3);
-    return `<section class="daily"><div class="greeting"><a href="#profile" class="hello">${sticker('green')}<span><strong>Привет, ${name()}!</strong><small>Готова улыбаться?</small></span></a>${btn('points',fmt(balance())+' Б','balance')}${btn('updates',icon('bell'),'round-action bell','aria-label="Уведомления"')}</div>
-      <div class="level-panel"><div class="level-top">${sticker('ink')}<div>${chip('Уровень '+lvl)}<h2>${['Искорка','Лучик','Сияние','Айсберг','Алмаз'][Math.min(4,lvl-1)]}</h2><small>ещё ${3-n%3} дн. до нового уровня</small></div></div><div class="level-caption"><span>Прогресс уровня</span><b>${pct}%</b></div>${bar(n%3,3,'Прогресс уровня')}</div>
+    const n=days(),index=levelIndex(),last=index===levels.length-1,progress=last?3:n%3;
+    return `<section class="daily"><div class="greeting"><a href="#profile" class="hello">${sticker('green')}<span><strong>Привет, ${name()}!</strong><small>Ули на связи</small></span></a>${btn('points',fmt(balance())+' ₽','balance','aria-label="Награды на игровом счёте"')}${btn('updates',icon('bell'),'round-action bell','aria-label="Уведомления"')}</div>
+      <div class="level-panel"><div class="level-top">${sticker('ink')}<div>${chip('Уровень '+(index+1))}<h2>${levels[index]}</h2><small>${last?'Игровой кэшбэк ×2':`До уровня «${levels[index+1]}» · ${3-progress} дн.`}</small></div></div><div class="level-caption"><span>Прогресс уровня</span><b>${Math.round(progress*100/3)}%</b></div>${bar(progress,3,'Прогресс уровня')}</div>
       <section class="rhythm-panel">${rhythm()}</section>${questTile()}
       ${btn('payinfo',icon('scan')+'Оплатить улыбкой','pill green-pill pay-action')}</section>`;
   }
@@ -96,16 +112,16 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     return `<section><h1 class="screen-title">Рейтинг</h1><div class="tabs-strip rank-tabs">${Object.keys(lists).map(k=>btn('filterrank',k,'chip-btn '+(k===mode?'chosen':''),`data-id="${k}" aria-pressed="${mode===k}"`)).join('')}</div>
       <div class="battle">${chip('Битва городов · 3 дня')}<div><span>Якутск<strong>12 480</strong></span><span>Новосибирск<strong>11 902</strong></span></div><i></i></div>
       <div class="podium">${[ranks[1],ranks[0],ranks[2]].map(m=>`<div class="pod place-${m.rank}">${sticker(m.color)}<strong>${m.n}</strong><div><b>${m.rank}</b><small>${fmt(m.s)}</small></div></div>`).join('')}</div>
-      <div class="rank-list">${ranks.slice(3).map(m=>`<div class="rank-person ${m.me?'mine':''}"><b>${m.rank}</b>${sticker(m.color)}<span><strong>${m.n}</strong><small>${mode==='Города'?'Город':'Лига улыбок'}</small></span><em>${fmt(m.s)} ${mode==='Города'?'':'улыб.'}</em></div>`).join('')}</div>${btn('rankinginfo','О рейтинге · примеры соперников','ranking-annotation')}</section>`;
+      <div class="rank-list">${ranks.slice(3).map(m=>`<div class="rank-person ${m.me?'mine':''}"><b>${m.rank}</b>${sticker(m.color)}<span><strong>${m.n}</strong><small>${mode==='Города'?'Город':'Лига улыбок'}</small></span><em>${fmt(m.s)} ${mode==='Города'?'':'улыб.'}</em></div>`).join('')}</div>${btn('duo','Пригласить друга · +100 ₽ в игре','secondary block')}${btn('rankinginfo','О рейтинге · примеры соперников','ranking-annotation')}</section>`;
   }
   function menuRow(action,title,text,symbol){
     return btn(action,`<span class="menu-pic">${icon(symbol)}</span><span><strong>${title}</strong><small>${text}</small></span><i>›</i>`,'menu-row');
   }
   function quests(){
-    return `<section><h1 class="screen-title">Квесты</h1>${questTile()}<div class="menu-group">${menuRow('goal','Моя цель','Выбрать привычную покупку','flag')}${menuRow('duo','Вместе теплее','Выполнить цель вдвоём','people')}${menuRow('gameinfo','Северные пары','Собрать карточки с символами','game')}${menuRow('map','Места на карте','Сохранить знакомый терминал','map')}</div></section>`;
+    return `<section><h1 class="screen-title">Квесты</h1>${questTile()}<div class="menu-group">${menuRow('goal','Моя цель','Выбрать привычную покупку','flag')}${menuRow('duo','Вместе теплее','По 100 ₽ в игре каждому','people')}${menuRow('gameinfo','Северные пары','Собрать карточки с символами','game')}${menuRow('map','Места на карте','Сохранить знакомый терминал','map')}</div></section>`;
   }
   function profile(){
-    return `<section><h1 class="screen-title">Профиль</h1><div class="profile-head">${sticker('green')}<div><h2>${name()}</h2><small>Якутск · ${fmt(balance())} баллов</small></div></div><div class="menu-group">${menuRow('editname','Моё имя','Изменить приветствие','people')}${menuRow('opensetup','Оплата улыбкой','Шаги подключения','scan')}${menuRow('registration','Камера','Пройти четыре движения','camera')}${menuRow('map','Мои места','Карта терминалов','pin')}${menuRow('openbank','Способы оплаты','Быстрый вход рядом с QR','qr')}${menuRow('privacy','Данные и камера','Как работает приложение','lock')}</div></section>`;
+    return `<section><h1 class="screen-title">Профиль</h1><div class="profile-head">${sticker('green')}<div><h2>${name()}</h2><small>Якутск · ${fmt(balance())} ₽ в игре</small></div></div><div class="menu-group">${menuRow('editname','Моё имя','Изменить приветствие','people')}${menuRow('opensetup','Оплата улыбкой','Шаги подключения','scan')}${menuRow('registration','Камера','Пройти четыре движения','camera')}${menuRow('map','Мои места','Карта терминалов','pin')}${menuRow('openbank','Способы оплаты','Быстрый вход рядом с QR','qr')}${menuRow('privacy','Данные и камера','Как работает приложение','lock')}</div></section>`;
   }
   function view(p){
     const pages={welcome,setup,home,collection:awardGrid,ranking,quests,profile,map:mapPage,bank:bankPage};

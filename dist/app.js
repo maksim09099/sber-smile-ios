@@ -198,35 +198,44 @@
     show(escapeHTML(p.name), `<p class="muted">${escapeHTML(p.address || 'Личная отметка на карте')}</p><div class="actions"><a class="primary" href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}" target="_blank" rel="noopener">Открыть на карте</a>${btn('close', 'Готово', 'secondary')}</div>`);
   }
   function markSheet() {
-    if (!state.goal || goalExpired() || goalDone()) {
-      draft = {
-        kind: state.goal?.kind || 'coffee',
-        target: 2
-      };
-      goalSheet();
-      return;
-    }
-    const existing = state.events.some(e => e.day === today() && e.kind === state.goal.kind);
-    show(existing ? 'Сегодня уже отмечено' : 'Отметить сегодня?', `<p>Ты сегодня платил улыбкой? Отметка попадёт в личный календарь и цель «${contexts[state.goal.kind].name}».</p><p class="small-note">Это твоя запись. Подтверждение от банка сюда не поступает.</p>${existing ? btn('close', 'Понятно', 'secondary block') : btn('mark', 'Да, отметить', 'primary block')}`);
+    const kind = state.goal?.kind || 'coffee';
+    const options = Object.entries(contexts).map(([key, context]) =>
+      `<option value="${key}" ${key === kind ? 'selected' : ''}>${context.label}</option>`
+    ).join('');
+    const places = state.places.map(p => `<option value="${escapeHTML(p.name)}"></option>`).join('');
+    show('Отметить оплату', `<form id="mark-payment"><p>Ули запомнит, где ты сегодня платил улыбкой. Эта отметка пополнит твой игровой календарь.</p>
+      <label class="form-label" for="visit-kind">Тип места</label><select id="visit-kind" name="kind">${options}</select>
+      <label class="form-label" for="visit-place">Название места</label><input id="visit-place" name="place" maxlength="65" list="saved-places" placeholder="Например, Кофе на Ленина" required><datalist id="saved-places">${places}</datalist>
+      <p class="small-note" id="mark-status" role="status">Отметку добавляешь ты. Награды начисляются на игровой счёт.</p>
+      <button class="primary block">Сохранить отметку</button></form>`);
   }
-  function mark() {
-    const g = state.goal;
-    if (!g || goalExpired() || goalDone()) return;
-    const day = today();
-    if (state.events.some(e => e.day === day && e.kind === g.kind)) {
-      markSheet();
+  function mark(form) {
+    const data = new FormData(form);
+    const kind = String(data.get('kind'));
+    const place = String(data.get('place')).normalize('NFKC').trim().replace(/\s+/g, ' ');
+    if (!place || !Object.hasOwn(contexts, kind)) {
+      $('#mark-status').textContent = 'Введи название места.';
       return;
     }
-    const previousPoints = screens.balance();
-    state.events.push({
-      day,
-      kind: g.kind,
-      source: 'self'
-    });
-    if (goalDone()) state.earnedGoal = true;
+    const placeKey = place.toLocaleLowerCase('ru-RU'), day = today();
+    if (state.events.some(e => e.day === day && e.placeKey === placeKey)) {
+      $('#mark-status').textContent = 'Это место уже отмечено сегодня.';
+      return;
+    }
+    const first = state.events.length === 0;
+    const before = screens.balance();
+    const wasDone = goalDone();
+    state.events.push({day, kind, placeKey, source: 'self'});
+    const completedGoal = !wasDone && goalDone();
+    if (completedGoal) state.earnedGoal = true;
     persist();
     render();
-    show('Так держать!', `<div class="receipt reward-arrival">${screens.sticker('lime')}<div><div class="reward-txt">${screens.balance()>previousPoints ? '+'+(screens.balance()-previousPoints)+' игровых баллов' : 'День уже учтён в баллах'}</div><strong>${contexts[g.kind].name}</strong><p class="sub">${dateText(day)} · твоя отметка</p></div></div><p>${goalDone() ? 'Цель выполнена. Достижение уже в коллекции.' : `Уже ${goalDays()} из ${g.target} дней. Ещё один шаг к привычке.`}</p><div class="progress-title"><span>Цель недели</span><strong>${Math.min(goalDays(), g.target)} / ${g.target}</strong></div><progress value="${goalDays()}" max="${g.target}"></progress>${btn('close', 'Готово', 'primary block')}`);
+    const gain = screens.balance() - before;
+    const visited = new Set(state.events.filter(e => e.day === day && e.placeKey).map(e => e.placeKey)).size;
+    const feedback = first ? 'Открыто достижение «Первая улыбка».' : visited === 3 ? 'Челлендж дня выполнен! Ули собрал все три места.' : 'Ещё одна улыбка в твоём календаре.';
+    show(first ? 'Первая улыбка!' : 'Так держать!', `<div class="receipt reward-arrival">${screens.sticker('lime')}<div><div class="reward-txt">${gain ? '+'+gain+' ₽ в игре' : 'Место отмечено'}</div><strong>${escapeHTML(place)}</strong><p class="sub">${dateText(day)} · твоя отметка</p></div></div>
+      <p>Ули: «${feedback}»</p>${completedGoal?'<p>Личная цель недели тоже выполнена.</p>':''}
+      <div class="progress-title"><span>Места сегодня</span><strong>${Math.min(visited,3)} / 3</strong></div><progress value="${Math.min(visited,3)}" max="3"></progress>${btn('close','Готово','primary block')}`);
   }
   function duo() {
     const d = state.duo,
@@ -235,8 +244,8 @@
     const input = (action, label) => `<form class="code-form" data-code="${action}"><label class="form-label" for="pair-code">${label}</label><input id="pair-code" maxlength="90" autocomplete="off" autocapitalize="none" placeholder="Вставь код друга" required><button class="secondary block">Применить код</button><p class="small-note" role="status" id="code-status"></p></form>`;
     const share = (c, t) => `<label class="form-label" for="share-code">${t}</label><input id="share-code" readonly value="${c}">${btn('share', 'Поделиться кодом', 'secondary block')}`;
     let inside;
-    if (!d) inside = btn('startduo', 'Создать приглашение', 'primary block') + input('join', 'Уже есть приглашение?');else if (d.owner === state.device) inside = (duoDone() ? '<p class="group-link">Общее достижение открыто!</p>' : duoMine() ? share(invitation, 'Код для друга') : '<p class="group-link">Сначала добавь свою отметку за сегодня. Затем сможешь пригласить друга.</p>') + (d.friend ? '' : input('reply', 'Ответ друга после его отметки'));else inside = duoMine() ? share(receipt, 'Отправь ответ создателю цели') : '<p class="group-link">Приглашение принято. Добавь личную отметку, чтобы получить код ответа.</p>';
-    show('Вместе теплее', `<p class="muted">Соберите по одной личной отметке. Обменивайтесь кодами в своём мессенджере.</p>${d ? `<p class="small-note">Твоя отметка · ${duoMine() ? 'есть' : 'ожидается'}</p>` : ''}${inside}`);
+    if (!d) inside = btn('startduo', 'Создать приглашение', 'primary block') + input('join', 'Уже есть приглашение?');else if (d.owner === state.device) inside = (duoDone() ? '<p class="group-link">Достижение открыто · +100 ₽ в игре каждому!</p>' : duoMine() ? share(invitation, 'Код для друга') : '<p class="group-link">Сначала добавь свою отметку за сегодня. Затем сможешь пригласить друга.</p>') + (d.friend ? '' : input('reply', 'Ответ друга после его отметки'));else inside = duoMine() ? share(receipt, 'Отправь ответ создателю цели') : '<p class="group-link">Приглашение принято. Добавь личную отметку, чтобы получить код ответа.</p>';
+    show('Вместе теплее', `<p class="muted">Пригласи друга. Когда каждый отметит оплату улыбкой, вы откроете общее достижение и получите по 100 ₽ на игровые счета. Обменяйтесь кодами в своём мессенджере.</p>${d ? `<p class="small-note">Твоя отметка · ${duoMine() ? 'есть' : 'ожидается'}</p>` : ''}${inside}`);
   }
   const official = 'https://www.sberbank.ru/ru/person/payments/sberpay/oplata-ulybkoi';
   const qrInfo = 'https://www.sberbank.ru/ru/aktivniy_vozrast/blog/finance/kak-oplachivat-pokupki-sberkartoi-s-pomoshyu-smartfona-kuarkoda-i-ulibki';
@@ -255,6 +264,11 @@
   }
   document.addEventListener('submit', e => {
     const form = e.target;
+    if (form.id === 'mark-payment') {
+      e.preventDefault();
+      mark(form);
+      return;
+    }
     if(form.id==='profile-name'){
       e.preventDefault();
       const value=form.elements.nickname.value.trim();
@@ -380,7 +394,7 @@
     return tabs.map(([id, label, symbol]) => `<a href="#${id}" ${active === id ? 'class="active" aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('');
   }
   function goalSheet() {
-    show('Цель на неделю', `<p class="muted">Где ты обычно бываешь? Отмечай дни с оплатой улыбкой в выбранных местах.</p><div class="choices">${Object.entries(contexts).map(([k, v]) => btn('context', `<span class="tile">${icon(k)}</span><span class="grow"><strong>${v.name}</strong><small>${v.desc}</small></span>${draft.kind === k ? icon('check') : ''}`, 'choice ' + (draft.kind === k ? 'selected' : ''), `data-id="${k}" aria-pressed="${draft.kind === k}"`)).join('')}</div><span class="form-label">Сколько дней на этой неделе?</span><div class="seg">${[2, 3].map(n => btn('target', `${n} дня`, 'filter ' + (draft.target === n ? 'active' : ''), `data-id="${n}" aria-pressed="${draft.target === n}"`)).join('')}</div>${btn('savegoal', 'Сохранить цель', 'primary block')}`);
+    show('Цель на неделю', `${state.goal ? `<p class="small-note">Текущая цель · ${contexts[state.goal.kind].name} · ${goalDays()} из ${state.goal.target} дней</p>` : ''}<p class="muted">Где ты обычно бываешь? Отмечай дни с оплатой улыбкой в выбранных местах.</p><div class="choices">${Object.entries(contexts).map(([k, v]) => btn('context', `<span class="tile">${icon(k)}</span><span class="grow"><strong>${v.name}</strong><small>${v.desc}</small></span>${draft.kind === k ? icon('check') : ''}`, 'choice ' + (draft.kind === k ? 'selected' : ''), `data-id="${k}" aria-pressed="${draft.kind === k}"`)).join('')}</div><span class="form-label">Сколько дней на этой неделе?</span><div class="seg">${[2, 3].map(n => btn('target', `${n} дня`, 'filter ' + (draft.target === n ? 'active' : ''), `data-id="${n}" aria-pressed="${draft.target === n}"`)).join('')}</div>${btn('savegoal', 'Сохранить цель', 'primary block')}`);
   }
   function startGame() {
     if (daySet().size < 3) return;
@@ -490,9 +504,6 @@
       case 'markSheet':
         markSheet();
         break;
-      case 'mark':
-        mark();
-        break;
       case 'locate':
         {
           const status = $('#geo-status');
@@ -550,17 +561,17 @@
       case 'privacy':
         show('Данные и камера','<p>При открытии камеры браузер запрашивает разрешение. Подсказки работают на устройстве. Видео, звук с микрофона и координаты лица не сохраняются. При выходе камера выключается.</p><p class="small-note">Это самостоятельный хакатонный MVP. Зарегистрировать биометрию и привязать настоящую карту можно в Сбере.</p>'+btn('close','Понятно','primary block'));break;
       case 'editname':
-        show('Моё имя',`<form id="profile-name"><label class="form-label" for="nickname">Как к тебе обращаться?</label><input id="nickname" name="nickname" maxlength="22" value="${screens.name()}" required autocomplete="off"><button class="primary block">Сохранить</button></form>`);break;
+        show(currentPage()==='setup'?'Сбер ID · игровой профиль':'Моё имя',`<form id="profile-name">${currentPage()==='setup'?'<p class="small-note">Для прототипа достаточно имени. Вход в банковский аккаунт не требуется.</p>':''}<label class="form-label" for="nickname">Как к тебе обращаться?</label><input id="nickname" name="nickname" maxlength="22" value="${screens.name()}" required autocomplete="off"><button class="primary block">Сохранить</button></form>`);break;
       case 'choosecard':
         show('Выбери карту','<p>Какой картой ты обычно пользуешься? Здесь сохраняется только твой выбор. Подключение карты доступно в Сбере.</p>'+['Карта Сбера','Карта другого банка'].map(v=>btn('cardchoice',v,'secondary block',`data-id="${v}"`)).join(''));break;
       case 'cardchoice':
         state.preferredCard=id;persist();close();render();break;
       case 'points':
-        show('Мои баллы',`<p class="big-number">${screens.balance()} Б</p><p>Первая отметка приносит 300 игровых баллов. Каждый следующий день с отметкой добавляет 10. За отметки в трёх типах мест начисляются ещё 50 баллов. Баллы остаются в игре.</p>`+btn('close','Готово','primary block'));break;
+        show('Игровой счёт',`<p class="big-number">${screens.balance()} ₽</p><p>Первая отметка — 300 ₽. Каждый следующий отмеченный день — 10 ₽, с уровня «Алмаз» — 20 ₽. Три разных места за день дают ещё 50 ₽, совместная цель с другом — по 100 ₽ каждому.</p><p class="small-note">Уровни Ули: Льдинка → Снежинка → Иней → Айсберг → Алмаз. Новый уровень открывается каждые три отмеченных дня. Все суммы в MVP условные.</p>`+btn('close','Готово','primary block'));break;
       case 'updates':
         show('Уведомления',state.events.length?`<p>Последняя отметка — ${dateText(state.events[state.events.length-1].day)}. Новые достижения появляются в разделе «Награды».</p>`:'<p>Пока тихо. После первой отметки откроется достижение «Первая улыбка».</p>');break;
       case 'questinfo':
-        show('Улыбнись в 3 разных местах','<p>Отметь покупки улыбкой в кофейне, магазине и кафе и получи 50 игровых баллов. Выбери тип покупки в личной цели и отметь день после оплаты.</p>'+btn('goal','Выбрать цель','primary block'));break;
+        show('Улыбнись в 3 разных местах','<p>Отметь сегодня три разных места, где платил улыбкой. За третье место Ули добавит 50 ₽ на игровой счёт. Завтра начнётся новый челлендж.</p>'+btn('markSheet','Отметить место','primary block'));break;
       case 'payinfo':
         show('Оплата улыбкой', '<p>На кассе выбери оплату улыбкой и посмотри в камеру терминала. После покупки можешь сохранить личную отметку.</p>'+btn('markSheet','Отметить покупку','primary block')+btn('map','Открыть карту','secondary block'));break;
       case 'rankinginfo':
