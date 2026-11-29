@@ -138,7 +138,7 @@
     return !!state.duo && state.events.some(e => e.day >= state.duo.start);
   }
   const screens=window.makeSmileScreens({getState:()=>state,today,goalDays,goalDone,goalExpired,duoDone,icon,btn,navHTML,mapPage,bankPage,escapeHTML});
-  const bank=window.makeBankScreens({getState:()=>state,today,icon,btn,sticker:screens.sticker,escapeHTML,fmt:screens.fmt,features,catalog,streak:()=>screens.streak(),levelName:screens.levelName,calm:screens.calm});
+  const bank=window.makeBankScreens({getState:()=>state,today,icon,btn,sticker:screens.sticker,escapeHTML,fmt:screens.fmt,features,catalog,streak:()=>screens.streak(),levelName:screens.levelName});
   const bankViews={login:()=>bank.login(pinCode.length),sber:bank.sber,savings:bank.savings,payments:bank.payments,history:bank.history};
   let renderedPage = null, pinCode = '';
   // Сбер Улыбка — мини-приложение внутри банка: свои экраны и своё нижнее меню по макетам Figma.
@@ -156,7 +156,6 @@
     const page=currentPage();
     document.documentElement.classList.toggle('simple-mode',!!state.simpleMode);
     document.documentElement.classList.toggle('uli-off',!!state.uliHidden);
-    document.documentElement.classList.toggle('calm',screens.calm());
     const mini=isMini(page);
     const intro=page==='welcome'||page==='setup'||page==='login';
     const navigation=intro?'':`<nav class="smile-nav" aria-label="${mini?'Разделы Сбер Улыбки':'Разделы СберБанк Онлайн'}">${navHTML(page)}</nav>`;
@@ -621,8 +620,7 @@
   function navHTML(page) {
     if (isMini(page)) {
       const current = page === 'map' ? 'quests' : page;
-      const calmLabels = {quests: 'Цели', ranking: 'Рейтинг'};
-      return miniTabs.map(([id, label, symbol]) => [id, screens.calm() && calmLabels[id] || label, symbol]).map(([id, label, symbol]) => `<a href="#${id}" ${current === id ? 'class="active" aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('');
+      return miniTabs.map(([id, label, symbol]) => `<a href="#${id}" ${current === id ? 'class="active" aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('');
     }
     const active = page === 'bank' ? 'sber' : page;
     return tabs.map(([id, label, symbol]) => `<a href="#${id}" ${active === id ? 'class="active" aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('');
@@ -853,18 +851,13 @@
         state.simpleMode = !state.simpleMode; persist(); render(); notify(state.simpleMode ? 'Простой режим включён' : 'Простой режим выключен'); break;
       case 'toggleuli':
         state.uliHidden = !state.uliHidden; persist(); render(); break;
-      case 'toggletheme':
-        state.theme = screens.calm() ? 'bright' : 'calm'; persist(); render();
-        notify(screens.calm() ? 'Спокойное оформление' : 'Яркое оформление по макетам');
-        break;
       case 'toggleexpert':
         state.expert = !state.expert; persist(); render(); notify(state.expert ? 'Режим эксперта: кнопка внизу экрана' : 'Режим эксперта выключен'); break;
       case 'agegroup':
-        show('Возраст', `<p class="muted">В продукте возраст приходит из профиля банка. С 30 лет — спокойное оформление, с 45 — ещё и простой режим.</p><div class="tabs-strip">${[['18-29','до 30'],['30-44','30–44'],['45-59','45–59'],['60+','60 и старше']].map(([a, label]) => btn('setage', label, 'chip-btn' + (state.ageGroup === a ? ' chosen' : ''), `data-id="${a}"`)).join('')}</div>`);
+        show('Возраст', `<p class="muted">В продукте возраст приходит из профиля банка. Ули подстроит тон подсказок, с 45 лет включим простой режим.</p><div class="tabs-strip">${[['18-29','до 30'],['30-44','30–44'],['45-59','45–59'],['60+','60 и старше']].map(([a, label]) => btn('setage', label, 'chip-btn' + (state.ageGroup === a ? ' chosen' : ''), `data-id="${a}"`)).join('')}</div>`);
         break;
       case 'setage':
         state.ageGroup = id;
-        delete state.theme;  // оформление снова следует за возрастом
         if ((id === '45-59' || id === '60+') && !state.simpleMode) { state.simpleMode = true; notify('Включили простой режим — его можно выключить в профиле'); }
         persist(); close(); render(); break;
       case 'bonustarget':
@@ -923,7 +916,6 @@
   });
   const params = new URLSearchParams(location.search);
   if (params.has('demo')) seedDemo();
-  if (['bright', 'calm'].includes(params.get('theme'))) { state.theme = params.get('theme'); history.replaceState(null, '', location.pathname + location.hash); }  // ?theme — показать нужную подачу
   if (params.has('expert')) { state.expert = true; history.replaceState(null, '', location.pathname + location.hash); }  // ?expert — режим эксперта сразу, для защиты
   persist();
   render();

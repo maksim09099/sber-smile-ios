@@ -64,21 +64,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     records.push(['Без телефона','Все','10',count,10,'Десять раз заплати, не доставая телефон и карту.']);
     return records;
   }
-  // Спокойное оформление для клиентов 30+: возраст банк знает из профиля, клиент может переключить сам.
-  function calm(){
-    const s=state();
-    return s.theme?s.theme==='calm':['30-44','45-59','60+'].includes(s.ageGroup);
-  }
-  function calmWelcome(){
-    const item=(symbol,title,text)=>`<li><span class="calm-icon">${icon(symbol)}</span><span><strong>${title}</strong><small>${text}</small></span></li>`;
-    return `<section class="calm-welcome">
-      <div class="calm-hero"><span class="calm-badge">${icon('smile')}</span><h1>Оплата улыбкой</h1><p>Платите на кассе, просто посмотрев в камеру терминала. Карта, телефон и кошелёк не нужны.</p></div>
-      <ul class="calm-benefits">${item('clock','Быстрее на кассе','Около 20 секунд экономии на каждой покупке')}${item('shield','Безопасно','Биометрия хранится в защищённой системе банка. Если терминал сомневается, он попросит ПИН-код')}${item('people','Вместе с семьёй','Общая серия оплат и подсказки для близких')}${item('home','ЖКХ и налоги','Подтверждение платежей взглядом вместо СМС-кода')}</ul>
-      <div class="arrival-foot">${link('setup','Подключить за 30 секунд','pill green-pill')}${btn('existing','Биометрия уже сдана — проверить','pill calm-outline')}</div>
-    </section>`;
-  }
   function welcome(){
-    if(calm())return calmWelcome();
     return `<section class="arrival">
       <div class="arrival-art" aria-hidden="true"><span class="ice-friend">${sticker('ice')}</span><span class="halo"></span>${sticker()}<span class="float-tag tag-earn">+300 ₽ в игре</span><span class="float-tag tag-streak">Стрик 7 дней</span></div>
       <div class="arrival-title"><div class="cover-credit"><span>HACK the ICE · ТРЕК №1</span><span>СБЕР · Оплата улыбкой</span></div><h1><span class="mobile-copy">СБЕР УЛЫБКА</span><span class="desk-copy">Взломай лёд<br>платежей</span></h1><p>Знакомься, это Ули. Отмечай оплаты улыбкой, собирай достижения и расти вместе с ним от Льдинки до Алмаза.</p></div>
@@ -96,33 +82,20 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     const step=!profile?1:!seen?2:3;
     const row=(i,title,detail,action,done,current,extra='')=>btn(action,`<i class="step-num ${done?'checked':''}">${done?icon('check'):i}</i><span><strong>${title}</strong><small>${detail}</small></span>${extra}`,'setup-row '+(current?'current':''),current?'aria-current="step"':done?`aria-label="${title}, шаг выполнен"`:'');
     return `<section class="setup-view"><div class="setup-progress">${link('welcome','‹','round-action back-arrow')}<div>${[1,2,3].map(i=>`<i class="${i>step?'pending':''}"></i>`).join('')}</div><small>Шаг ${step} из 3</small></div>
-      ${calm()?'<h1>Подключите оплату<br>улыбкой</h1><p class="lead-copy">Три шага — и можно платить без карты и телефона.</p>':'<h1>Подключи улыбку<br>за 30 секунд</h1><p class="lead-copy">Три коротких шага — и можно платить без карты и телефона.</p>'}
-      <div class="setup-steps">${row(1,'Сбер ID',profile?(calm()?'Профиль · ':'Игровой профиль · ')+name():calm()?'Как к вам обращаться':'Выбери имя в игре','editname',profile,step===1)}${row(2,calm()?'Сдайте биометрию':'Сдай биометрию','Четыре движения перед камерой','registration',seen,step===2,icon('scan'))}${row(3,calm()?'Выберите карту':'Выбери карту',card?escapeHTML(state().preferredCard):'Сбера или другого банка','choosecard',card,step===3&&!card)}</div>
-      ${calm()?`<div class="calm-note">${icon('shield')}<span>Видео обрабатывается на телефоне и не сохраняется. Сама биометрия хранится в защищённой системе банка.</span></div>`:`<div class="welcome-bonus">${sticker('ink')}<span><strong>+300 ₽</strong><small>на игровой счёт за первую отметку</small></span></div>`}
+      <h1>Подключи улыбку<br>за 30 секунд</h1><p class="lead-copy">Три коротких шага — и можно платить без карты и телефона.</p>
+      <div class="setup-steps">${row(1,'Сбер ID',profile?'Игровой профиль · '+name():'Выбери имя в игре','editname',profile,step===1)}${row(2,'Сдай биометрию','Четыре движения перед камерой','registration',seen,step===2,icon('scan'))}${row(3,'Выбери карту',card?escapeHTML(state().preferredCard):'Сбера или другого банка','choosecard',card,step===3&&!card)}</div>
+      <div class="welcome-bonus">${sticker('ink')}<span><strong>+300 ₽</strong><small>на игровой счёт за первую отметку</small></span></div>
       <div class="setup-foot">${btn(!profile?'editname':!seen?'registration':!card?'choosecard':'finishsetup',!profile?'Создать игровой профиль':!seen?'Открыть камеру':!card?'Выбрать карту':'Готово, начать','pill green-pill')}${btn('privacy','Как это безопасно?','footnote-btn')}</div></section>`;
   }
   function rhythm(){
     const current=today(), first=current-(new Date(current*86400000).getUTCDay()+6)%7, marks=daySet();
-    return `<div class="rhythm-head"><strong>${icon('flame')} ${calm()?'Серия оплат':'Стрик'}</strong><span>${streak()} дн. подряд</span></div><div class="rhythm-week">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((d,i)=>`<span class="${marks.has(first+i)?'marked ':''}${first+i===current?'now':''}">${d}<b>${marks.has(first+i)?'✓':'·'}</b></span>`).join('')}</div>`;
+    return `<div class="rhythm-head"><strong>${icon('flame')} Стрик</strong><span>${streak()} дн. подряд</span></div><div class="rhythm-week">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((d,i)=>`<span class="${marks.has(first+i)?'marked ':''}${first+i===current?'now':''}">${d}<b>${marks.has(first+i)?'✓':'·'}</b></span>`).join('')}</div>`;
   }
   function questTile(){
     const count=Math.min(3,placesByDay().get(today())?.size||0);
     return btn('questinfo',`${chip('Челлендж дня')}<strong>Улыбнись в 3 разных местах</strong><span class="quest-bottom"><span class="short-meter">${[0,1,2].map(i=>`<i class="${i<count?'done':''}"></i>`).join('')}</span><small>${count} из 3</small><b>${count===3?'✓':'+50 ₽'}</b></span>`,'quest-panel');
   }
-  // Главная для 30+: сначала польза (сколько оплат, время, деньги без карты), статус — вторым планом.
-  function calmHome(){
-    const n=days(),index=levelIndex(),last=index===levels.length-1,progress=last?3:n%3;
-    const b=window.smileFeatures.budget(state().events,today());
-    const count=Math.min(3,placesByDay().get(today())?.size||0);
-    return `<section class="daily calm-home"><div class="greeting"><a href="#profile" class="hello"><span class="calm-avatar">${name().slice(0,1)}</span><span><strong>Здравствуйте, ${name()}</strong><small>Оплата улыбкой подключена</small></span></a>${btn('updates',icon('bell'),'round-action bell','aria-label="Уведомления"')}</div>
-      <div class="calm-summary"><small>За 7 дней</small><strong>${b.count} оплат улыбкой</strong><div class="calm-facts"><span><b>${Math.max(0,Math.round(b.secondsSaved/60))} мин</b>сэкономлено у касс</span><span><b>${fmt(b.total)} ₽</b>без карты и телефона</span></div></div>
-      <section class="rhythm-panel">${rhythm()}</section>
-      ${btn('questinfo',`<span class="calm-tip-head"><span class="calm-icon">${icon('target')}</span><strong>Совет дня</strong><small>${count} из 3</small></span><span class="calm-tip-text">Попробуйте оплатить улыбкой в трёх разных местах — например, в аптеке, магазине и кафе.</span><span class="short-meter">${[0,1,2].map(i=>`<i class="${i<count?'done':''}"></i>`).join('')}</span>`,'calm-tip')}
-      ${btn('points',`<span><small>Ваш статус</small><strong>${levels[index]}</strong></span><span class="calm-status-side">${last?'Наивысший статус':`До «${levels[index+1]}» — ${3-progress} дн.`}${bar(progress,3,'Прогресс статуса')}</span>`,'calm-status')}
-      ${btn('pay',icon('scan')+'Оплатить улыбкой','pill green-pill pay-action')}</section>`;
-  }
   function home(){
-    if(calm())return calmHome();
     const n=days(),index=levelIndex(),last=index===levels.length-1,progress=last?3:n%3;
     return `<section class="daily"><div class="greeting"><a href="#profile" class="hello">${sticker('green')}<span><strong>Привет, ${name()}!</strong><small>Готова улыбаться?</small></span></a>${btn('points',fmt(balance())+' ₽','balance','aria-label="Награды на игровом счёте"')}${btn('updates',icon('bell'),'round-action bell','aria-label="Уведомления"')}</div>
       <div class="level-panel"><div class="level-top">${sticker('ink')}<div>${chip('Уровень '+(index+1))}<h2>${levels[index]}</h2><small>${last?'Игровой кэшбэк ×2':`До уровня «${levels[index+1]}» · ${3-progress} дн.`}</small></div></div><div class="level-caption"><span>Прогресс уровня</span><b>${Math.round(progress*100/3)}%</b></div>${bar(progress,3,'Прогресс уровня')}</div>
@@ -154,16 +127,16 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     return btn(action,`<span class="menu-pic">${icon(symbol)}</span><span><strong>${title}</strong><small>${text}</small></span><i>›</i>`,'menu-row');
   }
   function quests(){
-    return `<section><h1 class="screen-title">${calm()?'Цели':'Квесты'}</h1>${calm()?'':questTile()}<div class="menu-group">${menuRow('goal','Моя цель','Выбрать привычную покупку','flag')}${menuRow('family','Семейный стрик','День засчитан, если улыбкой платил кто-то из семьи','heart')}${menuRow('duo','Вместе теплее','По 100 ₽ в игре каждому','people')}${menuRow('gameinfo','Северные пары','Собрать карточки с символами','game')}${menuRow('map','Места на карте','Сохранить знакомый терминал','map')}</div></section>`;
+    return `<section><h1 class="screen-title">Квесты</h1>${questTile()}<div class="menu-group">${menuRow('goal','Моя цель','Выбрать привычную покупку','flag')}${menuRow('family','Семейный стрик','День засчитан, если улыбкой платил кто-то из семьи','heart')}${menuRow('duo','Вместе теплее','По 100 ₽ в игре каждому','people')}${menuRow('gameinfo','Северные пары','Собрать карточки с символами','game')}${menuRow('map','Места на карте','Сохранить знакомый терминал','map')}</div></section>`;
   }
   function profile(){
     return `<section><h1 class="screen-title">Профиль</h1><div class="profile-head">${sticker('green')}<div><h2>${name()}</h2><small>Якутск · ${fmt(balance())} ₽ в игре</small></div></div><div class="menu-group">${menuRow('editname','Моё имя','Изменить приветствие','people')}${menuRow('opensetup','Оплата улыбкой','Шаги подключения','scan')}${menuRow('registration','Камера','Пройти четыре движения','camera')}${menuRow('map','Мои места','Карта терминалов','pin')}${menuRow('openbank','Способы оплаты','Быстрый вход рядом с QR','qr')}${menuRow('privacy','Данные и камера','Как работает приложение','lock')}</div>
-      <h2 class="group-title">Под себя</h2><div class="menu-group">${menuRow('toggletheme','Оформление',calm()?'Спокойное · для 30+':'Яркое · игровое','star')}${menuRow('togglesimple','Простой режим',state().simpleMode?'Включён · крупный текст, меньше анимаций':'Крупный текст и меньше лишнего','sun')}${menuRow('toggleuli','Талисман Ули',state().uliHidden?'Скрыт · только подсказки текстом':'Показывается на экранах','smile')}${menuRow('agegroup','Возраст',state().ageGroup?{'18-29':'до 30','30-44':'30–44','45-59':'45–59','60+':'60 и старше'}[state().ageGroup]+' · из профиля банка':'Подстроим оформление и подсказки','person')}${menuRow('bonustarget','Куда направлять бонусы',{savings:'На накопительный счёт',charity:'В благотворительный фонд'}[state().bonusTarget]||'Игровой счёт','heart')}${menuRow('family','Семья',(state().family||[]).length?(state().family.length+' участн. · общий стрик'):'Общий стрик для близких','people')}${menuRow('toggleexpert','Режим эксперта',state().expert?'Включён · антифрод и сценарии':'Для жюри: правила антифрода и сценарии','lock')}</div></section>`;
+      <h2 class="group-title">Под себя</h2><div class="menu-group">${menuRow('togglesimple','Простой режим',state().simpleMode?'Включён · крупный текст, меньше анимаций':'Крупный текст и меньше лишнего','sun')}${menuRow('toggleuli','Талисман Ули',state().uliHidden?'Скрыт · только подсказки текстом':'Показывается на экранах','smile')}${menuRow('agegroup','Возраст',state().ageGroup?{'18-29':'до 30','30-44':'30–44','45-59':'45–59','60+':'60 и старше'}[state().ageGroup]+' · из профиля банка':'Чтобы Ули говорил на твоём языке','person')}${menuRow('bonustarget','Куда направлять бонусы',{savings:'На накопительный счёт',charity:'В благотворительный фонд'}[state().bonusTarget]||'Игровой счёт','heart')}${menuRow('family','Семья',(state().family||[]).length?(state().family.length+' участн. · общий стрик'):'Общий стрик для близких','people')}${menuRow('toggleexpert','Режим эксперта',state().expert?'Включён · антифрод и сценарии':'Для жюри: правила антифрода и сценарии','lock')}</div></section>`;
   }
   function view(p){
     const pages={welcome,setup,home,collection:awardGrid,ranking,quests,profile,map:mapPage,bank:bankPage};
     return pages[p]();
   }
   const levelName=()=>levels[levelIndex()];
-  return {view,sticker,awards,filters,balance,name,days,streak,levelName,fmt,calm};
+  return {view,sticker,awards,filters,balance,name,days,streak,levelName,fmt};
 };
