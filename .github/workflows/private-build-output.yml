@@ -1,0 +1,30 @@
+name: Private USB delivery
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        type: string
+        required: true
+      kind:
+        type: string
+        required: true
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create isolated build branch
+        env:
+          KIND: ${{ inputs.kind }}
+        run: git switch --orphan "usb/${GITHUB_SHA}/${KIND}-${GITHUB_RUN_ATTEMPT}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: output
+      - name: Deliver verified files to Windows via authenticated Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- output/
+          git commit -m "Build output for ${GITHUB_SHA}"
+          git push origin HEAD

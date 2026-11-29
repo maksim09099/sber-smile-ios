@@ -50,7 +50,12 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
     if(model){model.close();model=null}
     stage.classList.remove('live');trace.style.visibility='hidden';
   }
-  function fail(title,detail){
+  function fail(title,detail,operation,error){
+    if(operation){
+      const message=error instanceof Error ? error.name+': '+error.message : String(error);
+      stage.dataset.error=operation+': '+message;
+      console.error('[Smile camera]',operation,message);
+    }
     request++;stopCapture();audio.pause();stage.dataset.phase='error';
     progress(-1,'!');
     status.textContent='Камера остановлена';
@@ -86,20 +91,22 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
     if(!face){trace.style.visibility='hidden';return}
     const w=video.videoWidth,h=video.videoHeight;
     trace.setAttribute('viewBox',`0 0 ${w} ${h}`);
-    const point=i=>`${(face[i].x*w).toFixed(1)},${(face[i].y*h).toFixed(1)}`;
-    trace.querySelector('path').setAttribute('d','M'+outline.map(point).join(' L')+' Z');
-    trace.querySelector('g').innerHTML=[1,33,263,61,291].map(i=>`<circle cx="${(face[i].x*w).toFixed(1)}" cy="${(face[i].y*h).toFixed(1)}" r="2.7"/>`).join('');
+    const point=p=>`${(p.x*w).toFixed(1)},${(p.y*h).toFixed(1)}`;
+    trace.querySelector('path').setAttribute('d','M'+(face.contour||outline.map(i=>face[i])).map(point).join(' L')+' Z');
+    trace.querySelector('g').innerHTML=(face.features||[1,33,263,61,291].map(i=>face[i])).map(p=>`<circle cx="${(p.x*w).toFixed(1)}" cy="${(p.y*h).toFixed(1)}" r="2.7"/>`).join('');
     trace.style.visibility='visible';
   }
-  function inspect(id){
+  async function inspect(id){
     if(!active||id!==request||!model)return;
     const now=performance.now();
     try{
       if(video.readyState>=2 && video.currentTime!==lastFrame){
         lastFrame=video.currentTime;
-        const faces=model.detectForVideo(video,now).faceLandmarks;
+        const resultFrame=await model.detectForVideo(video,now);
+        if(!active||id!==request)return;
+        const faces=resultFrame.faceLandmarks;
         const face=faces.length===1?faces[0]:null;
-        const pose=face?engine.measure(face,video.videoWidth,video.videoHeight):null;
+        const pose=face?(face.pose||engine.measure(face,video.videoWidth,video.videoHeight)):null;
         drawGuide(face);
         status.textContent=faces.length>1?'В кадре несколько лиц':pose?'Лицо в кадре':'Ищу лицо';
         if(!pose){
@@ -111,7 +118,7 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
         displayStep(result.step);
         if(result.step===4)return;
       }
-    }catch{fail('Обработка прервалась','Повтори попытку или открой приложение в отдельной вкладке браузера.');return}
+    }catch(error){if(active&&id===request)fail('Обработка прервалась','Повтори попытку или открой приложение в отдельной вкладке браузера.','detect frame',error);return}
     timer=setTimeout(()=>inspect(id),95);
   }
   async function start(){
@@ -122,17 +129,21 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
     message('Разреши доступ к камере','Проверим четыре поворота головы. Кадры остаются на устройстве.');
     actions.innerHTML=button('exit','Отмена');
     if(!navigator.mediaDevices?.getUserMedia){fail('Камера недоступна','Открой ссылку в Chrome, Edge или Safari и разреши доступ к фронтальной камере.');return}
+    delete stage.dataset.error;
     say('start');
+    let operation='getUserMedia';
     try{
       const media=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}}});
       if(!active||request!==id){media.getTracks().forEach(t=>t.stop());return}
-      stream=media;video.srcObject=media;video.muted=true;
+      stream=media;operation='video.play';
+      video.playsInline=true;video.muted=true;video.defaultMuted=true;
+      stage.classList.add('live');video.srcObject=media;
       media.getVideoTracks()[0].onended=()=>{if(active&&id===request)fail('Камера отключилась','Проверь камеру и повтори попытку.')};
       await video.play();
     }catch(err){
       if(!active||id!==request)return;
       const denied=err.name==='NotAllowedError'||err.name==='SecurityError';
-      fail(denied?'Нужен доступ к камере':'Камера недоступна',denied?'Разреши камеру в настройках этой страницы. Во встроенном просмотрщике открой ссылку в отдельном браузере.':'Проверь, что камера подключена и свободна.');return;
+      fail(denied?'Нужен доступ к камере':'Камера недоступна',denied?'Разреши камеру в настройках этой страницы. Во встроенном просмотрщике открой ссылку в отдельном браузере.':'Проверь, что камера подключена и свободна.',operation,err);return;
     }
     if(!active||request!==id)return;
     stage.classList.add('live');status.textContent='Камера включена';
@@ -141,8 +152,8 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
       const detector=await engine.openDetector();
       if(!active||id!==request){detector.close();return}
       model=detector;
-    }catch{
-      if(active&&id===request)fail('Анализ лица недоступен','Используй свежий Chrome, Edge или Safari с поддержкой WebGL. Для версии по ссылке проверь соединение.');
+    }catch(error){
+      if(active&&id===request)fail('Анализ лица недоступен','Не удалось запустить локальный модуль. Попробуй ещё раз.','open detector',error);
       return;
     }
     displayStep(-1);inspect(id);

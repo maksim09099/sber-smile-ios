@@ -7,10 +7,19 @@
       await new Promise(resolve=>setTimeout(resolve,150));
     }
   };
-  let tick;
+  let tick, requested=false;
+  const diagnostics=()=>{
+    const video=document.querySelector('.bio-video');
+    const stage=document.querySelector('.bio-stage');
+    return {phase:stage?.dataset.phase,cause:stage?.dataset.error,requested,
+      stream:video?.srcObject?.getVideoTracks().map(t=>({state:t.readyState,muted:t.muted})),
+      size:[video?.videoWidth,video?.videoHeight],ready:video?.readyState,
+      bridge:!!window.webkit?.messageHandlers?.smileFace,origin:location.origin};
+  };
   try {
     check(window.Capacitor.getPlatform()==='ios', 'This test must run in Capacitor WKWebView');
     check(location.protocol==='capacitor:', 'Expected bundled app assets');
+    check(!!window.webkit?.messageHandlers?.smileFace,'Native Vision bridge missing');
     check(typeof navigator.mediaDevices?.getUserMedia==='function', 'Camera capture is unavailable');
     const picture=new Image();
     picture.src='fixture.jpg';
@@ -21,10 +30,12 @@
     let faceVisible=false;
     const crop=Math.floor(Math.min(picture.width,picture.height)*2/3);
     const draw=()=>{ctx.fillRect(0,0,512,512);if(faceVisible)ctx.drawImage(picture,(picture.width-crop)/2,0,crop,crop,0,0,512,512);};
+    document.body.append(canvas);
+    canvas.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:1px;pointer-events:none';
     draw();
     tick=setInterval(draw,80);
     const stream=canvas.captureStream(12);
-    let requested=false;
+
     Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async constraints=>{
       check(constraints.audio===false && constraints.video.facingMode.ideal==='user','Unexpected capture request');
       requested=true;return stream;
@@ -50,6 +61,6 @@
     await wait(()=>stream.getTracks().every(t=>t.readyState==='ended'));
     window.smileWKResult={ok:true,platform:navigator.userAgent,origin:location.href,video:true,landmarks:true,blankRejected:true,voice:true,stopped:true,input:'synthetic video stream',safeTop:getComputedStyle(document.querySelector('.phone-scroll')).paddingTop};
   } catch(error) {
-    window.smileWKResult={ok:false,error:String(error),ui:document.querySelector('.bio-copy')?.textContent};
+    window.smileWKResult={ok:false,error:String(error),diagnostics:diagnostics(),ui:document.querySelector('.bio-copy')?.textContent};
   } finally { clearInterval(tick); }
 })();

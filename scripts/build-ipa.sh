@@ -15,7 +15,7 @@ test "$(/usr/libexec/PlistBuddy -c 'Print DTPlatformName' "$app/Info.plist")" = 
 test -s "$app/public/pose/face.task"
 test -s "$app/public/pose/vision.wasm"
 test ! -e "$app/public/wk-smoke.js"
-lipo -verify_arch arm64 "$app/App"
+lipo "$app/App" -verify_arch arm64
 mkdir "$job/Payload"
 ditto "$app" "$job/Payload/App.app"
 (cd "$job" && /usr/bin/zip -q -r -y "$job/SmilePay-unsigned.ipa" Payload)

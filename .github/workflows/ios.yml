@@ -41,3 +41,24 @@ jobs:
           name: WKWebView-test
           path: build/wk-result.json
           if-no-files-found: warn
+
+  usb-delivery:
+    needs: device
+    if: github.event.repository.private && contains(github.event.head_commit.message, '[usb]')
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/private-build-output.yml
+    with:
+      artifact: SmilePay-iPhone-unsigned
+      kind: ipa
+  camera-report:
+    needs: wkwebview
+    if: always() && github.event.repository.private && contains(github.event.head_commit.message, '[usb]')
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/private-build-output.yml
+    with:
+      artifact: WKWebView-test
+      kind: camera

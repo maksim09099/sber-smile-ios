@@ -10,6 +10,27 @@
     return window.polarEmbeddedAssets?.[path] || new URL(path, document.baseURI).href;
   }
   async function openDetector() {
+    if (window.Capacitor?.getPlatform() === 'ios') {
+      const handler = window.webkit?.messageHandlers?.smileFace;
+      if (!handler) throw new Error('SmileVision bridge missing from WKWebView');
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Camera frame canvas unavailable');
+      return {
+        async detectForVideo(video) {
+          const width = Math.min(384, video.videoWidth);
+          const height = Math.max(1, Math.round(width * video.videoHeight / video.videoWidth));
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width; canvas.height = height;
+          }
+          ctx.drawImage(video, 0, 0, width, height);
+          const jpeg = canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
+          const faces = await handler.postMessage(jpeg);
+          return {faceLandmarks: faces};
+        },
+        close() { canvas.width = canvas.height = 0; }
+      };
+    }
     const {FaceLandmarker} = await import(asset('pose/vision-module.js'));
     return FaceLandmarker.createFromOptions({
       wasmLoaderPath:asset('pose/vision-wasm.js'),
