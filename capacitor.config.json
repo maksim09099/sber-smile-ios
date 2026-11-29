@@ -1,0 +1,9 @@
+{
+  "appId": "com.smilepay.app",
+  "appName": "Сбер Улыбка",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false
+  }
+}
