@@ -1,5 +1,6 @@
-window.mountRegistration = function mountRegistration(root,officialUrl,onComplete){
+window.mountRegistration = function mountRegistration(root,officialUrl,onComplete,options){
   'use strict';
+  options=options||{};
   const engine=window.polarPose;
   root.innerHTML=`
     <div class="bio-stage" data-phase="starting">
@@ -61,7 +62,7 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
     status.textContent='Камера остановлена';
     message(title,detail);
     note.textContent='';
-    actions.innerHTML=button('retry','Попробовать снова','primary')+button('exit','Закрыть');
+    actions.innerHTML=button('retry','Попробовать снова','primary')+button('exit','Закрыть')+(options.allowSkip?button('skip','Без камеры (режим эксперта)','textbtn'):'');
   }
   function voiceControls(){
     actions.innerHTML=button('repeat','Повторить подсказку')+`<button type="button" class="textbtn" data-bio="voice" aria-pressed="${voice}">${voice?'Выключить звук':'Включить звук'}</button>`;
@@ -162,6 +163,7 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
     const b=event.target.closest('[data-bio]');if(!b)return;
     if(b.dataset.bio==='exit'){root.closest('dialog')?.close();return}
     if(b.dataset.bio==='retry'){start();return}
+    if(b.dataset.bio==='skip'){request++;stopCapture();stage.dataset.phase='done';status.textContent='Пропущено';progress(4,'✓');message('Проверка пропущена','Режим эксперта: вход без камеры, только для демонстрации.');note.textContent='';actions.innerHTML=button('exit','Готово','primary');onComplete?.({skipped:true});return}
     if(b.dataset.bio==='voice'){voice=!voice;if(!voice)audio.pause();voiceControls();if(voice)say(lastCue);return}
     if(b.dataset.bio==='repeat'){voice=true;voiceControls();say(lastCue)}
   }

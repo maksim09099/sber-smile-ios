@@ -29,6 +29,11 @@
     spark: '<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+    shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    card: '<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 10h18M7 15h4"/>',
+    arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+    chart: '<path d="M4 20V11m6 9V5m6 15v-8m5 8H3"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>'
   };
   const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name] || iconPaths.spark}</svg>`;
@@ -49,10 +54,15 @@
       desc: 'Во время обеда'
     }
   };
-  const tabs = [['home','Главная','home'],['quests','Квесты','target'],['collection','Награды','star'],['ranking','Друзья','people'],['profile','Профиль','person']];
-  const routes = new Set([...tabs.map(t=>t[0]), 'welcome','setup','bank','map']);
+  // Нижнее меню повторяет СберБанк Онлайн: Smile Pay — третья вкладка, а не отдельное приложение.
+  const tabs = [['sber','Главный','home'],['savings','Накопления','chart'],['smile','Улыбка','smile'],['payments','Платежи','arrow'],['history','История','clock']];
+  // Нижнее меню мини-приложения — как в макетах Figma.
+  const miniTabs = [['home','Главная','home'],['quests','Квесты','target'],['collection','Награды','star'],['ranking','Друзья','people'],['profile','Профиль','person']];
+  const smilePages = new Set(['home','quests','collection','ranking','profile']);
+  const routes = new Set([...tabs.map(t=>t[0]), ...smilePages, 'welcome','setup','bank','map','login','profile']);
   const key = 'polarx.smile.route.2';
   const DAY = 86400000;
+  const features = window.smileFeatures, catalog = window.smileCatalog;
   function calendarDay() {
     const date = new Date();
     return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY;
@@ -60,9 +70,14 @@
   let state = load(),
     selected = '',
     draft = null,
+    payDraft = null,
     game = null,
-    lastFocus = null;
-  const today = calendarDay;
+    lastFocus = null,
+    pauseInFlight = false;
+  // dayOffset двигает «сегодня» в режиме эксперта, чтобы на защите показать стрик и паузу.
+  const today = () => calendarDay() + (state.dayOffset || 0);
+  const nowTs = () => Date.now() + (state.dayOffset || 0) * DAY;
+  const reducedMotion = () => state.simpleMode || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const daySet = () => new Set(state.events.map(e => e.day));
   function persist() {
     try {
@@ -99,7 +114,10 @@
       places: [],
       duo: null,
       gamesWon: 0,
-      earnedGoal: false
+      earnedGoal: false,
+      loggedIn: false,
+      family: [],
+      dayOffset: 0
     };
   }
   function load() {
@@ -120,28 +138,44 @@
     return !!state.duo && state.events.some(e => e.day >= state.duo.start);
   }
   const screens=window.makeSmileScreens({getState:()=>state,today,goalDays,goalDone,goalExpired,duoDone,icon,btn,navHTML,mapPage,bankPage,escapeHTML});
-  let renderedPage = null;
+  const bank=window.makeBankScreens({getState:()=>state,today,icon,btn,sticker:screens.sticker,escapeHTML,fmt:screens.fmt,features,catalog,streak:()=>screens.streak(),levelName:screens.levelName,calm:screens.calm});
+  const bankViews={login:()=>bank.login(pinCode.length),sber:bank.sber,savings:bank.savings,payments:bank.payments,history:bank.history};
+  let renderedPage = null, pinCode = '';
+  // Сбер Улыбка — мини-приложение внутри банка: свои экраны и своё нижнее меню по макетам Figma.
+  const isMini = page => smilePages.has(page) || page === 'welcome' || page === 'setup' || page === 'map';
   function currentPage(){
-    const page=location.hash.slice(1);
-    return routes.has(page)?page:state.entered?'home':'welcome';
+    let page=location.hash.slice(1);
+    if(!state.loggedIn)return 'login';
+    if(page==='smile')page='home';
+    if(!routes.has(page)||page==='login')return 'sber';
+    if(smilePages.has(page)&&!state.entered)return 'welcome';
+    return page;
   }
   function render(){
     if(liveMap){liveMap.remove();liveMap=null}
     const page=currentPage();
-    const intro=page==='welcome'||page==='setup';
-    const navigation=intro?'':`<nav class="smile-nav" aria-label="Разделы приложения">${navHTML(page)}</nav>`;
-    const brand=`<a class="brand-home" href="#${state.entered?'home':'welcome'}">${screens.sticker('ink')}<span>Сбер Улыбка</span></a>`;
-    main.innerHTML=`<article class="phone screen-${page}" data-page="${page}">
-      <header class="app-header"><div class="app-bar">${brand}${navigation}${btn('help','Как это работает '+icon('smile'),'guide-link')}</div></header>
-      <div class="phone-scroll ${page===renderedPage?'':'view-enter'}">${screens.view(page)}</div></article>`;
+    document.documentElement.classList.toggle('simple-mode',!!state.simpleMode);
+    document.documentElement.classList.toggle('uli-off',!!state.uliHidden);
+    document.documentElement.classList.toggle('calm',screens.calm());
+    const mini=isMini(page);
+    const intro=page==='welcome'||page==='setup'||page==='login';
+    const navigation=intro?'':`<nav class="smile-nav" aria-label="${mini?'Разделы Сбер Улыбки':'Разделы СберБанк Онлайн'}">${navHTML(page)}</nav>`;
+    const brand=mini?`<a class="brand-home" href="#home">${screens.sticker('ink')}<span>Сбер Улыбка</span></a>`:`<a class="brand-home" href="#sber"><span class="sber-mark">${icon('check')}</span><span>СберБанк Онлайн</span></a>`;
+    const top=mini&&page!=='setup'?bank.miniBar():'';
+    const body=bankViews[page]?bankViews[page]():screens.view(page)+(page==='home'?bank.homeExtras():'');
+    const fab=state.expert&&page!=='login'?btn('expert','Эксперт','expert-fab'):'';
+    main.innerHTML=`<article class="phone screen-${page} ${mini?'mini-app':'bank-theme'}" data-page="${page}">
+      <header class="app-header"><div class="app-bar">${brand}${navigation}${mini?'<a class="guide-link" href="#sber">‹ СберБанк Онлайн</a>':''}</div></header>
+      <div class="phone-scroll ${page===renderedPage?'':'view-enter'}">${top}${body}</div>${fab}</article>`;
     renderedPage=page;
     if(page==='map')mountMap();
+    if(page==='sber'||page==='home')maybePauseOffer();
   }
   function bankPage(){
-    return `<section><h1 class="screen-title">Способы оплаты</h1><div class="bank-wallet"><small>СберБанк Онлайн · концепт</small><h2>Кошелёк</h2><div><a href="#home">${icon('scan')}Оплата улыбкой</a><a href="${qrInfo}" target="_blank" rel="noopener">${icon('qr')}По QR</a></div></div><div class="menu-group">${btn('opensetup',icon('camera')+' Регистрация биометрии','menu-row')}${btn('map',icon('map')+' Места на карте','menu-row')}</div></section>`;
+    return `<section><h1 class="screen-title">Способы оплаты</h1><div class="bank-wallet"><small>СберБанк Онлайн · концепт</small><h2>Кошелёк</h2><div><a href="#smile">${icon('scan')}Оплата улыбкой</a><a href="${qrInfo}" target="_blank" rel="noopener">${icon('qr')}По QR</a></div></div><div class="menu-group">${btn('opensetup',icon('camera')+' Регистрация биометрии','menu-row')}${btn('map',icon('map')+' Места на карте','menu-row')}</div></section>`;
   }
   function help() {
-    show('Как платить улыбкой', `<div class="steps"><p><b>1. Подключи сервис в Сбере.</b><br>Проверь подключение и выбранную карту в официальном приложении банка.</p><p><b>2. У кассы выбери оплату улыбкой.</b><br>Посмотри в камеру подходящего терминала. Телефон доставать не требуется.</p><p><b>3. Отметь день в своей цели.</b><br>Здесь ведётся личный календарь. Отметки добавляешь ты сам.</p></div><a class="primary block" href="${official}" target="_blank" rel="noopener">Инструкция Сбера</a>`);
+    show('Как платить улыбкой', `<div class="steps"><p><b>1. Подключи сервис в Сбере.</b><br>Проверь подключение и выбранную карту в официальном приложении банка.</p><p><b>2. У кассы выбери оплату улыбкой.</b><br>Посмотри в камеру подходящего терминала. Телефон доставать не требуется.</p><p><b>3. Получи прогресс.</b><br>Событие оплаты проходит антифрод и двигает стрик, уровень и задания. В демо терминал эмулируется кнопкой «Оплата».</p></div><a class="primary block" href="${official}" target="_blank" rel="noopener">Инструкция Сбера</a>`);
   }
   function mapPage() {
     const saved = state.places;
@@ -197,45 +231,198 @@
     render();
     show(escapeHTML(p.name), `<p class="muted">${escapeHTML(p.address || 'Личная отметка на карте')}</p><div class="actions"><a class="primary" href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}" target="_blank" rel="noopener">Открыть на карте</a>${btn('close', 'Готово', 'secondary')}</div>`);
   }
-  function markSheet() {
-    const kind = state.goal?.kind || 'coffee';
-    const options = Object.entries(contexts).map(([key, context]) =>
-      `<option value="${key}" ${key === kind ? 'selected' : ''}>${context.label}</option>`
-    ).join('');
-    const places = state.places.map(p => `<option value="${escapeHTML(p.name)}"></option>`).join('');
-    show('Отметить оплату', `<form id="mark-payment"><p>Ули запомнит, где ты сегодня платил улыбкой. Эта отметка пополнит твой игровой календарь.</p>
-      <label class="form-label" for="visit-kind">Тип места</label><select id="visit-kind" name="kind">${options}</select>
-      <label class="form-label" for="visit-place">Название места</label><input id="visit-place" name="place" maxlength="65" list="saved-places" placeholder="Например, Кофе на Ленина" required><datalist id="saved-places">${places}</datalist>
-      <p class="small-note" id="mark-status" role="status">Отметку добавляешь ты. Награды начисляются на игровой счёт.</p>
-      <button class="primary block">Сохранить отметку</button></form>`);
+  /* ---------- Оплата: эмулятор терминала → антифрод → геймификация ---------- */
+  const kindFor = category => ({coffee:'coffee', groceries:'shop', food:'food'})[category] || category;
+  const bonusLabel = () => ({savings:'на накопительный счёт', charity:'в благотворительный фонд'})[state.bonusTarget] || 'в игре';
+  const scanAnim = text => `<div class="scan-anim" role="status">${state.uliHidden?'':screens.sticker('lime')}<span class="ring" aria-hidden="true"></span><p>${text}</p></div>`;
+  function afterScan(text, done) {
+    show('Оплата улыбкой', scanAnim(text));
+    setTimeout(done, reducedMotion() ? 150 : 1100);
   }
-  function mark(form) {
-    const data = new FormData(form);
-    const kind = String(data.get('kind'));
-    const place = String(data.get('place')).normalize('NFKC').trim().replace(/\s+/g, ' ');
-    if (!place || !Object.hasOwn(contexts, kind)) {
-      $('#mark-status').textContent = 'Введи название места.';
-      return;
+  function paySheet() {
+    payDraft ||= {partner: catalog.partners[0].id, amount: 320, member: 'me'};
+    show('Оплата улыбкой', bank.terminalSheet(payDraft));
+  }
+  function buildEvent(partner, amount, member, ts) {
+    const who = (state.family || []).find(m => m.id === member);
+    const event = {
+      id: randomID(), ts, day: today(), amount,
+      partner: partner.name, terminalId: partner.id, category: partner.category, kind: kindFor(partner.category),
+      lat: partner.lat ?? null, lon: partner.lon ?? null,
+      placeKey: partner.category === 'utilities' ? null : partner.name.toLocaleLowerCase('ru-RU'),  // ЖКХ — не «место» для челленджа
+      member, card: member === 'me' || who?.sameCard ? 'card-4512' : 'card-' + member, source: 'terminal'
+    };
+    return Object.assign(event, features.evaluate(event, state.events));
+  }
+  // ?demo — неделя примерных оплат и семья; вход в Сбер Улыбку всё равно через биометрию.
+  function seedDemo() {
+    const ready = new URLSearchParams(location.search).get('demo') === 'ready';  // ?demo=ready — без онбординга, для скриншотов
+    state = {...fresh(), loggedIn: true, entered: ready, nickname: 'Алина', facePractice: ready, preferredCard: 'Карта Сбера', ageGroup: '30-44',
+      family: [{id: 'mom', name: 'Мама', relation: 'Родитель', sameCard: false}, {id: 'kid', name: 'Тимур', relation: 'Ребёнок', sameCard: true}]};
+    const plan = [[-6,'ykt-coffee-07',280,'me',9],[-5,'ykt-shop-03',1240,'me',18],[-4,'ykt-coffee-12',310,'me',8],[-4,'ykt-food-05',450,'mom',13],
+      [-3,'ykt-pharm-02',620,'me',19],[-2,'ykt-shop-09',980,'mom',17],[-1,'ykt-coffee-07',340,'me',9],[-1,'ykt-coffee-07',330,'me',9.05],[-1,'ykt-food-05',390,'me',13],[0,'ykt-metro-01',50,'me',8.5],[0,'ykt-coffee-07',320,'me',9]];
+    for (const [d, pid, amount, member, hour] of plan) {
+      state.dayOffset = d;
+      const ts = (calendarDay() + d) * DAY + (hour - 9) * 3600000;  // часы в UTC+9, Якутск
+      state.events.push(buildEvent(catalog.partners.find(p => p.id === pid), amount, member, ts));
     }
-    const placeKey = place.toLocaleLowerCase('ru-RU'), day = today();
-    if (state.events.some(e => e.day === day && e.placeKey === placeKey)) {
-      $('#mark-status').textContent = 'Это место уже отмечено сегодня.';
-      return;
-    }
-    const first = state.events.length === 0;
-    const before = screens.balance();
-    const wasDone = goalDone();
-    state.events.push({day, kind, placeKey, source: 'self'});
+    state.dayOffset = 0;
+    persist();
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+  // Единая точка записи оплаты: эмулятор, платежи ЖКХ и сценарии эксперта идут через неё.
+  function recordPayment({partner, amount, member = 'me', ts = nowTs()}) {
+    const event = buildEvent(partner, amount, member, ts);
+    const before = screens.balance(), wasDone = goalDone(), first = !state.events.some(e => e.ts && e.counted === 'full' && (e.member || 'me') === 'me');
+    state.events.push(event);
     const completedGoal = !wasDone && goalDone();
     if (completedGoal) state.earnedGoal = true;
+    const line = window.uliAI.templates.payment(event);
+    state.uliMsg = {text: line, emotion: event.counted === 'full' ? 'proud' : 'calm', source: 'template', day: today()};
     persist();
     render();
-    const gain = screens.balance() - before;
-    const visited = new Set(state.events.filter(e => e.day === day && e.placeKey).map(e => e.placeKey)).size;
-    const feedback = first ? 'Открыто достижение «Первая улыбка».' : visited === 3 ? 'Челлендж дня выполнен! Ули собрал все три места.' : 'Ещё одна улыбка в твоём календаре.';
-    show(first ? 'Первая улыбка!' : 'Так держать!', `<div class="receipt reward-arrival">${screens.sticker('lime')}<div><div class="reward-txt">${gain ? '+'+gain+' ₽ в игре' : 'Место отмечено'}</div><strong>${escapeHTML(place)}</strong><p class="sub">${dateText(day)} · твоя отметка</p></div></div>
-      <p>Ули: «${feedback}»</p>${completedGoal?'<p>Личная цель недели тоже выполнена.</p>':''}
-      <div class="progress-title"><span>Места сегодня</span><strong>${Math.min(visited,3)} / 3</strong></div><progress value="${Math.min(visited,3)}" max="3"></progress>${btn('close','Готово','primary block')}`);
+    return {event, gain: screens.balance() - before, completedGoal, first: first && event.counted === 'full' && member === 'me'};
+  }
+  function paymentResult({event, gain, completedGoal, first}, title) {
+    const fam = features.familyStreak(state.events, today());
+    const visited = new Set(state.events.filter(e => e.day === event.day && !e.refunded && e.counted === 'full' && (e.member || 'me') === 'me').map(e => e.placeKey)).size;
+    const who = (state.family || []).find(m => m.id === event.member)?.name;
+    const head = event.counted === 'none' ? 'Оплата прошла' : first ? 'Первая улыбка!' : 'Так держать!';
+    show(title || head, `<div class="receipt reward-arrival">${state.uliHidden?'':screens.sticker(event.counted === 'none' ? 'frost' : 'lime')}<div><div class="reward-txt">${gain ? `+${gain} ₽ ${bonusLabel()}` : `−${screens.fmt(event.amount)} ₽`}</div><strong>${escapeHTML(event.partner)}</strong><p class="sub">${who ? escapeHTML(who) + ' · ' : ''}${dateText(event.day)}</p></div></div>
+      <p class="verdict-line"><i class="verdict ${event.counted}">${bank.verdictLabel[event.counted]}</i> ${escapeHTML(event.reason)}</p>
+      ${bank.uliBubble(state.uliMsg.text)}${completedGoal ? '<p>Личная цель недели выполнена.</p>' : ''}
+      <div class="progress-title"><span>Места сегодня</span><strong>${Math.min(visited,3)} / 3</strong></div><progress value="${Math.min(visited,3)}" max="3"></progress>
+      <p class="small-note">Семейный стрик: ${fam} дн.</p>${btn('close','Готово','primary block')}`);
+  }
+  function pay(form) {
+    const f = new FormData(form);
+    const partner = catalog.partners.find(p => p.id === f.get('partner'));
+    const amount = Math.round(Number(f.get('amount')));
+    const member = String(f.get('member') || 'me');
+    if (!partner || !(amount > 0 && amount <= 100000)) return;
+    payDraft = {partner: partner.id, amount, member};
+    afterScan('Терминал узнаёт тебя…', () => paymentResult(recordPayment({partner, amount, member})));
+  }
+
+  /* ---------- Ули: контекст для ИИ, итог недели, пауза, вопросы ---------- */
+  function aiContext(trigger, extra = {}) {
+    const b = features.budget(state.events, today());
+    let top = b.byCategory.map(([c]) => c);
+    if (!top.length) {
+      const all = {};
+      for (const e of state.events) if (e.ts && !e.refunded) all[e.category] = (all[e.category] || 0) + 1;
+      top = Object.entries(all).sort((x, y) => y[1] - x[1]).map(([c]) => c);
+    }
+    if (trigger === 'pause') top = top.filter(c => c !== 'utilities');  // повод вернуться — покупка, а не квитанция
+    return {trigger, ageGroup: state.ageGroup || null, simpleMode: !!state.simpleMode, level: screens.levelName(), streak: screens.streak(),
+      familyStreak: features.familyStreak(state.events, today()), daysSinceSmile: features.daysSinceSmile(state.events, today()),
+      count: b.count, secondsSaved: b.secondsSaved, topCategories: top, topLabel: catalog.categories[top[0]], ...extra};
+  }
+  const sourceNote = r => `<p class="small-note">${r.source === 'llm' ? 'Ответ сгенерирован Claude через ИИ-прокси.' : 'ИИ-прокси недоступен — Ули ответил шаблоном.'}</p>`;
+  async function uliSheet(title, context) {
+    show(title, `<div class="uli-loading">${state.uliHidden?'':screens.sticker('lime')}<p>Ули думает…</p></div>`);
+    const result = await window.uliAI.ask(context);
+    state.uliMsg = {text: result.message, emotion: result.emotion, source: result.source, day: today()};
+    persist();
+    if (!modal.open || !$('.uli-loading')) { render(); return; }
+    show(title, bank.uliBubble(result.message) + bank.offerCard(result.offer, result.source) + sourceNote(result) + btn('close', 'Спасибо, Ули', 'primary block'));
+    render();
+  }
+  // Пауза 3+ дня: вместо игры — персональный повод вернуться (один запрос в день).
+  async function maybePauseOffer() {
+    const gap = features.daysSinceSmile(state.events, today());
+    if (pauseInFlight || gap == null || gap < 3 || state.pauseOffer?.day === today()) return;
+    pauseInFlight = true;
+    const result = await window.uliAI.ask(aiContext('pause'));
+    pauseInFlight = false;
+    state.pauseOffer = {day: today(), message: result.message, offerId: result.offer?.id || null, source: result.source};
+    persist();
+    if (!modal.open) render();
+  }
+  function askSheet() {
+    const presets = ['Это безопасно?', 'Что если терминал меня не узнает?', 'Где можно платить улыбкой?'];
+    show('Спросить Ули', `<form id="ask-uli"><label class="form-label" for="question">Твой вопрос</label><input id="question" name="question" maxlength="300" required autocomplete="off" placeholder="Например, а если я в очках?"><div class="tabs-strip">${presets.map(q => `<button type="button" class="chip-btn" data-action="askpreset" data-id="${escapeHTML(q)}">${q}</button>`).join('')}</div><button class="primary block">Спросить</button></form>`);
+  }
+
+  /* ---------- Семья и бюджет ---------- */
+  function familySheet() {
+    const fam = state.family || [];
+    show('Семейный стрик', `<p class="muted">День засчитан, если улыбкой платил хотя бы один член семьи. Так привычку поддерживают и те, кто платит не каждый день.</p>
+      <p class="big-number">${features.familyStreak(state.events, today())} дн.</p>
+      ${fam.length ? `<div class="menu-group">${fam.map(m => `<div class="menu-row"><span class="menu-pic">${escapeHTML(m.name.slice(0,1))}</span><span><strong>${escapeHTML(m.name)}</strong><small>${escapeHTML(m.relation)}${m.sameCard ? ' · общая карта' : ''}</small></span>${btn('removemember','Убрать','textbtn',`data-id="${m.id}"`)}</div>`).join('')}</div>` : ''}
+      <form id="family-add"><label class="form-label" for="fam-name">Имя</label><input id="fam-name" name="name" maxlength="20" required autocomplete="off" placeholder="Например, мама">
+      <label class="form-label" for="fam-rel">Кто это</label><select id="fam-rel" name="relation"><option>Родитель</option><option>Супруг(а)</option><option>Ребёнок</option><option>Бабушка или дедушка</option></select>
+      <label class="check-row"><input type="checkbox" name="sameCard"> Платит моей картой</label><button class="secondary block">Добавить в семью</button></form>
+      ${fam.length ? '' : btn('demofamily', 'Добавить демо-семью', 'textbtn')}
+      <p class="small-note">Антифрод: одной картой в семейный стрик идёт одна оплата в день.</p>`);
+  }
+  function budgetSheet() {
+    const b = features.budget(state.events, today());
+    const max = Math.max(1, ...b.byCategory.map(([, v]) => v));
+    const delta = b.prevTotal ? Math.round((b.total - b.prevTotal) * 100 / b.prevTotal) : null;
+    show('Умный бюджет', `<div class="budget-top"><div><b>${Math.round(b.secondsSaved / 60)} мин</b><small>сэкономлено у касс</small></div><div><b>${b.phoneFree}</b><small>раз без телефона и карты</small></div></div>
+      ${b.byCategory.length ? `<div class="budget-bars">${b.byCategory.map(([c, v]) => `<div><span>${catalog.categories[c] || c}</span><i style="width:${Math.round(v * 100 / max)}%"></i><b>${screens.fmt(v)} ₽</b></div>`).join('')}</div>` : '<p class="muted">За последние 7 дней оплат улыбкой не было.</p>'}
+      ${delta !== null ? `<p>По сравнению с прошлой неделей траты улыбкой ${delta >= 0 ? 'выросли' : 'снизились'} на ${Math.abs(delta)}%.</p>` : ''}
+      <p class="small-note">Время считаем как ~18 секунд на оплату: не нужно доставать телефон или карту.</p>${btn('weekly', 'Итог недели от Ули', 'primary block')}`);
+  }
+
+  /* ---------- Вход, платежи ЖКХ ---------- */
+  function finishLogin(how) {
+    state.loggedIn = true;
+    persist();
+    close();
+    nav('sber');
+    notify(how === 'smile' ? 'Вход выполнен улыбкой' : how === 'skip' ? 'Вход без камеры — только для демо' : 'Вход выполнен по коду');
+  }
+  function gosSheet(id) {
+    const item = bank.gosList.find(g => g[0] === id);
+    if (!item) return;
+    show(item[1], `<p class="muted">${item[2]}</p><p class="big-number">${screens.fmt(item[3])} ₽</p><p>Вместо СМС-кода подтверди платёж взглядом в камеру телефона. Это засчитается в семейный стрик.</p>${btn('gosconfirm', icon('smile') + ' Подтвердить улыбкой', 'primary block', `data-id="${id}"`)}`);
+  }
+  function gosConfirm(id) {
+    const [tid, title, , sum] = bank.gosList.find(g => g[0] === id);
+    afterScan('Подтверждаем улыбкой…', () => paymentResult(recordPayment({partner: {id: tid, name: title, category: 'utilities', lat: null, lon: null}, amount: sum}), 'Платёж подтверждён'));
+  }
+
+  /* ---------- Режим эксперта: правила, журнал, сценарии ---------- */
+  function expertSheet() {
+    const r = features.rules;
+    const log = state.events.filter(e => e.ts).slice(-6).reverse();
+    show('Режим эксперта', `<p class="muted">Панель для жюри: как антифрод решает, засчитать ли оплату.</p>
+      <div class="rules-grid"><span>Мин. сумма для заданий</span><b>${r.minAmount} ₽</b><span>Окно дробления</span><b>${r.splitWindowMin} мин</b><span>Зачётных оплат в день</span><b>${r.dailyCap}</b><span>Макс. скорость</span><b>${r.maxSpeedKmh} км/ч</b></div>
+      <h3 class="group-title">Сценарии</h3><div class="scenario-grid">${btn('scen-small','Покупка 50 ₽','chip-btn')}${btn('scen-split','Дробление чека','chip-btn')}${btn('scen-teleport','«Телепорт» в Москву','chip-btn')}${btn('scen-refund','Возврат последней','chip-btn')}${btn('time-day','+1 день','chip-btn')}${btn('time-pause','Пауза 4 дня','chip-btn')}</div>
+      <h3 class="group-title">Журнал антифрода</h3>${log.length ? `<div class="fraud-log">${log.map(e => `<div><i class="verdict ${e.refunded ? 'none' : e.counted}">${e.refunded ? 'Возврат' : features.ruleNames[e.rule]}</i><span>${escapeHTML(e.partner)} · ${screens.fmt(e.amount)} ₽</span></div>`).join('')}</div>` : '<p class="small-note">Оплат пока нет.</p>'}
+      <p class="small-note">Сдвиг времени: ${state.dayOffset || 0} дн. ${btn('reset','Сбросить демо-данные','textbtn')}</p>`);
+  }
+  function scenario(kind) {
+    const ykt = catalog.partners.find(p => p.id === 'ykt-coffee-07');
+    if (kind === 'small') return paymentResult(recordPayment({partner: catalog.partners.find(p => p.id === 'ykt-metro-01'), amount: 50}), 'Сценарий: 50 ₽');
+    if (kind === 'split') {
+      recordPayment({partner: ykt, amount: 400, ts: nowTs() - 3 * 60000});
+      return paymentResult(recordPayment({partner: ykt, amount: 390}), 'Сценарий: дробление');
+    }
+    if (kind === 'teleport') {
+      recordPayment({partner: catalog.partners.find(p => p.id === 'ykt-shop-03'), amount: 760, ts: nowTs() - 20 * 60000});
+      return paymentResult(recordPayment({partner: catalog.partners.find(p => p.id === 'msk-coffee-01'), amount: 310}), 'Сценарий: телепорт');
+    }
+    if (kind === 'refund') {
+      const last = state.events.filter(e => e.ts && !e.refunded && e.counted === 'full').sort((a, b) => b.ts - a.ts)[0];
+      if (!last) return notify('Нет засчитанных оплат для возврата');
+      refund(last.id);
+    }
+  }
+  function refund(id) {
+    const e = state.events.find(x => x.id === id);
+    if (!e || e.refunded) return;
+    const before = screens.balance();
+    e.refunded = true; e.rule = 'refund'; e.reason = 'Покупка возвращена: награда за неё отменена.';
+    persist(); render();
+    show('Возврат покупки', `<p><i class="verdict none">Возврат</i> ${escapeHTML(e.partner)} · ${screens.fmt(e.amount)} ₽</p><p>${before - screens.balance() ? `Награда отменена: −${before - screens.balance()} ₽ ${bonusLabel()}.` : 'Эта покупка не давала награды, прогресс не изменился.'}</p>${btn('close','Готово','primary block')}`);
+  }
+  function txDetail(id) {
+    const e = state.events.find(x => x.id === id);
+    if (!e) return;
+    show(escapeHTML(e.partner), `<p class="big-number">−${screens.fmt(e.amount)} ₽</p><p class="verdict-line"><i class="verdict ${e.refunded ? 'none' : e.counted}">${e.refunded ? 'Возврат' : bank.verdictLabel[e.counted]}</i> ${escapeHTML(e.reason || '')}</p><p class="small-note">Правило: ${features.ruleNames[e.rule] || '—'} · терминал ${escapeHTML(e.terminalId)}</p>${state.expert && !e.refunded ? btn('refund','Оформить возврат','secondary block',`data-id="${e.id}"`) : ''}${btn('close','Закрыть','primary block')}`);
   }
   function duo() {
     const d = state.duo,
@@ -264,9 +451,30 @@
   }
   document.addEventListener('submit', e => {
     const form = e.target;
-    if (form.id === 'mark-payment') {
+    if (form.id === 'terminal') {
       e.preventDefault();
-      mark(form);
+      pay(form);
+      return;
+    }
+    if (form.id === 'pin-login') {
+      e.preventDefault();
+      const name = form.elements.nickname.value.trim();
+      if (name) state.nickname = name;
+      finishLogin('pin');
+      return;
+    }
+    if (form.id === 'ask-uli') {
+      e.preventDefault();
+      const question = form.elements.question.value.trim();
+      if (question) uliSheet('Ули отвечает', aiContext('question', {question}));
+      return;
+    }
+    if (form.id === 'family-add') {
+      e.preventDefault();
+      const f = new FormData(form), name = String(f.get('name')).trim();
+      if (!name) return;
+      state.family = [...(state.family || []), {id: randomID(), name, relation: String(f.get('relation')), sameCard: f.get('sameCard') === 'on'}];
+      persist(); render(); familySheet();
       return;
     }
     if(form.id==='profile-name'){
@@ -335,10 +543,30 @@
     stopRegistration = null;
     modal.classList.remove('registration-sheet');
   }
-  function registration() {
-    show('Регистрация биометрии', '<div id="registration-preview"></div>');
+  // Вход в банк по улыбке: настоящая камера, лицо в кадре → улыбка → вход (face-login.js).
+  function faceLogin() {
+    show('Вход по улыбке', '<div id="face-login"></div>');
     modal.classList.add('registration-sheet');
-    stopRegistration = window.mountRegistration($('#registration-preview'), official, ()=>{state.facePractice=true;persist();render()});
+    stopRegistration = window.mountFaceLogin($('#face-login'), {
+      allowSkip: !!state.expert,
+      onSuccess: ({skipped}) => finishLogin(skipped ? 'skip' : 'smile')
+    });
+  }
+  // Биометрия обязательна при первом входе в Сбер Улыбку: без неё главная не открывается.
+  // mode 'enter' — пользователь сказал «биометрия уже есть»: проверяем камерой и сразу пускаем внутрь.
+  function registration(mode = 'setup') {
+    show(mode === 'enter' ? 'Проверка биометрии' : 'Регистрация биометрии', '<div id="registration-preview"></div>');
+    modal.classList.add('registration-sheet');
+    stopRegistration = window.mountRegistration($('#registration-preview'), official, (result = {}) => {
+      state.facePractice = true;
+      if (mode === 'enter') {
+        state.entered = true;
+        history.replaceState(null, '', location.pathname + location.search + '#home');  // без hashchange: шторка успеха остаётся
+      }
+      persist();
+      render();
+      if (mode === 'enter') notify(result.skipped ? 'Вход без камеры — только для демо' : 'Биометрия подтверждена — добро пожаловать в Сбер Улыбку');
+    }, {allowSkip: !!state.expert});
   }
   function show(title, body) {
     leaveRegistration();
@@ -390,7 +618,13 @@
   function section(title, right = '') {
     return `<div class="section-head"><h1>${title}</h1>${right}</div>`;
   }
-  function navHTML(active) {
+  function navHTML(page) {
+    if (isMini(page)) {
+      const current = page === 'map' ? 'quests' : page;
+      const calmLabels = {quests: 'Цели', ranking: 'Рейтинг'};
+      return miniTabs.map(([id, label, symbol]) => [id, screens.calm() && calmLabels[id] || label, symbol]).map(([id, label, symbol]) => `<a href="#${id}" ${current === id ? 'class="active" aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('');
+    }
+    const active = page === 'bank' ? 'sber' : page;
     return tabs.map(([id, label, symbol]) => `<a href="#${id}" ${active === id ? 'class="active" aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('');
   }
   function goalSheet() {
@@ -502,7 +736,8 @@
         placeDetail(id);
         break;
       case 'markSheet':
-        markSheet();
+      case 'pay':
+        paySheet();
         break;
       case 'locate':
         {
@@ -545,8 +780,13 @@
           break;
         }
       case 'existing':
+        // «Биометрия уже есть» больше не пропускает проверку: сначала камера, потом вход.
+        if (state.facePractice) { state.entered = true; persist(); nav('smile'); }
+        else registration('enter');
+        break;
       case 'finishsetup':
-        state.entered=true;persist();nav('home');break;
+        if (!state.facePractice) { registration(); break; }
+        state.entered=true;persist();nav('smile');break;
       case 'openbank': nav('bank');break;
       case 'opensetup': nav('setup');break;
       case 'filteraward':
@@ -579,6 +819,73 @@
       case 'gameinfo':
         if(daySet().size>=3)startGame();
         else show('Северные пары','<p>Игра откроется, когда отметишь оплаты в три разных дня.</p>'+btn('goal','Выбрать цель','primary block'));break;
+      case 'loginsmile':
+        faceLogin();
+        break;
+      case 'pindigit':
+        if (pinCode.length < 5) pinCode += id;
+        render();
+        if (pinCode.length === 5) { pinCode = ''; setTimeout(() => finishLogin('pin'), 180); }
+        break;
+      case 'pinback':
+        pinCode = pinCode.slice(0, -1); render(); break;
+      case 'gosmile': nav('smile'); break;
+      case 'qrinfo':
+        show('Оплата по QR', `<p>QR-код требует достать телефон, открыть приложение и навести камеру. Улыбкой — просто посмотреть в терминал.</p><a class="secondary block" href="${qrInfo}" target="_blank" rel="noopener">Как платить по QR</a>${btn('pay', 'Попробовать улыбкой', 'primary block')}`);
+        break;
+      case 'amountpreset': { const input = $('#amount'); if (input) input.value = id; break; }
+      case 'gospay': gosSheet(id); break;
+      case 'gosconfirm': gosConfirm(id); break;
+      case 'txdetail': txDetail(id); break;
+      case 'refund': refund(id); break;
+      case 'family': familySheet(); break;
+      case 'removemember':
+        state.family = (state.family || []).filter(m => m.id !== id);
+        persist(); render(); familySheet(); break;
+      case 'demofamily':
+        state.family = [{id: randomID(), name: 'Мама', relation: 'Родитель', sameCard: false}, {id: randomID(), name: 'Тимур', relation: 'Ребёнок', sameCard: true}];
+        persist(); render(); familySheet(); break;
+      case 'budget': budgetSheet(); break;
+      case 'weekly': uliSheet('Итог недели', aiContext('weekly')); break;
+      case 'askuli': askSheet(); break;
+      case 'askpreset': uliSheet('Ули отвечает', aiContext('question', {question: id})); break;
+      case 'togglesimple':
+        state.simpleMode = !state.simpleMode; persist(); render(); notify(state.simpleMode ? 'Простой режим включён' : 'Простой режим выключен'); break;
+      case 'toggleuli':
+        state.uliHidden = !state.uliHidden; persist(); render(); break;
+      case 'toggletheme':
+        state.theme = screens.calm() ? 'bright' : 'calm'; persist(); render();
+        notify(screens.calm() ? 'Спокойное оформление' : 'Яркое оформление по макетам');
+        break;
+      case 'toggleexpert':
+        state.expert = !state.expert; persist(); render(); notify(state.expert ? 'Режим эксперта: кнопка внизу экрана' : 'Режим эксперта выключен'); break;
+      case 'agegroup':
+        show('Возраст', `<p class="muted">В продукте возраст приходит из профиля банка. С 30 лет — спокойное оформление, с 45 — ещё и простой режим.</p><div class="tabs-strip">${[['18-29','до 30'],['30-44','30–44'],['45-59','45–59'],['60+','60 и старше']].map(([a, label]) => btn('setage', label, 'chip-btn' + (state.ageGroup === a ? ' chosen' : ''), `data-id="${a}"`)).join('')}</div>`);
+        break;
+      case 'setage':
+        state.ageGroup = id;
+        delete state.theme;  // оформление снова следует за возрастом
+        if ((id === '45-59' || id === '60+') && !state.simpleMode) { state.simpleMode = true; notify('Включили простой режим — его можно выключить в профиле'); }
+        persist(); close(); render(); break;
+      case 'bonustarget':
+        show('Куда направлять бонусы', `<p class="muted">Не только игровые рубли: бонусы могут работать на твои цели или помогать другим.</p><div class="menu-group">${[['game','Игровой счёт','Копить на уровни и награды'],['savings','Накопительный счёт','Небольшая сумма к сбережениям'],['charity','Благотворительный фонд','Каждая улыбка помогает']].map(([k, t, d]) => btn('setbonus', `<span><strong>${t}</strong><small>${d}</small></span>${(state.bonusTarget || 'game') === k ? icon('check') : ''}`, 'menu-row', `data-id="${k}"`)).join('')}</div><p class="small-note">В демо суммы условные.</p>`);
+        break;
+      case 'setbonus':
+        state.bonusTarget = id; persist(); close(); render(); notify('Сохранено'); break;
+      case 'expert': expertSheet(); break;
+      case 'scen-small': scenario('small'); break;
+      case 'scen-split': scenario('split'); break;
+      case 'scen-teleport': scenario('teleport'); break;
+      case 'scen-refund': scenario('refund'); break;
+      case 'time-day':
+        state.dayOffset = (state.dayOffset || 0) + 1; persist(); close(); render(); notify('Наступил следующий день'); break;
+      case 'time-pause':
+        state.dayOffset = (state.dayOffset || 0) + 4; persist(); close(); nav('smile'); notify('Прошло 4 дня без оплат улыбкой'); break;
+      case 'reset':
+        show('Сбросить демо-данные?', `<p>Удалим оплаты, прогресс, семью и настройки на этом устройстве. Отменить нельзя.</p>${btn('resetconfirm','Сбросить','primary block')}${btn('close','Отмена','secondary block')}`);
+        break;
+      case 'resetconfirm':
+        state = {...fresh(), loggedIn: true, expert: true}; persist(); close(); nav('sber'); notify('Демо-данные сброшены'); break;
       case 'duo':
         duo();
         break;
@@ -614,6 +921,12 @@
   window.addEventListener('pagehide', () => {
     if (stopRegistration && modal.open) close();
   });
+  const params = new URLSearchParams(location.search);
+  if (params.has('demo')) seedDemo();
+  if (['bright', 'calm'].includes(params.get('theme'))) { state.theme = params.get('theme'); history.replaceState(null, '', location.pathname + location.hash); }  // ?theme — показать нужную подачу
+  if (params.has('expert')) { state.expert = true; history.replaceState(null, '', location.pathname + location.hash); }  // ?expert — режим эксперта сразу, для защиты
   persist();
   render();
+  // PWA: установка на экран и работа без сети. В iOS-сборке (Capacitor) не нужен.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
