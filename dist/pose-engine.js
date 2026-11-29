@@ -9,7 +9,8 @@
   function asset(path) {
     return window.polarEmbeddedAssets?.[path] || new URL(path, document.baseURI).href;
   }
-  async function openDetector() {
+  // options.blendshapes — оценки мимики (улыбка) для входа в банк улыбкой.
+  async function openDetector(options = {}) {
     if (window.Capacitor?.getPlatform() === 'ios') {
       const handler = window.webkit?.messageHandlers?.smileFace;
       if (!handler) throw new Error('SmileVision bridge missing from WKWebView');
@@ -38,7 +39,8 @@
     },{
       baseOptions:{modelAssetPath:asset('pose/face.task'),delegate:'CPU'},
       runningMode:'VIDEO', numFaces:2, minFaceDetectionConfidence:.60,
-      minFacePresenceConfidence:.60, minTrackingConfidence:.55
+      minFacePresenceConfidence:.60, minTrackingConfidence:.55,
+      outputFaceBlendshapes:!!options.blendshapes
     });
   }
   function measure(face,width,height) {

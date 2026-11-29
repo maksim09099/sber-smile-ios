@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/uli.js": { "maxDuration": 20, "includeFiles": "dist/offers.js" }
+  }
+}
