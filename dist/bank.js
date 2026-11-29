@@ -1,7 +1,7 @@
 /* Оболочка СберБанк Онлайн (тёмная тема, как в приложении банка) и встраивание Smile Pay.
  * Smile Pay — мини-приложение внутри банка: открывается кнопкой под QR и «щитом»
  * и выглядит строго по макетам Figma команды (Сбер Улыбка). */
-window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, sticker, escapeHTML, fmt, features, catalog, streak, levelName, calm = () => false }) {
+window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, sticker, escapeHTML, fmt, features, catalog, streak, levelName }) {
   const state = getState;
   const members = () => [{ id: 'me', name: 'Ты' }, ...(state().family || [])];
   const verdictLabel = { full: 'Зачтено', streak: 'Только стрик', none: 'Не засчитано' };
@@ -132,12 +132,12 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
     const offer = pause ? catalog.offers.find(o => o.id === pause.offerId) : null;
     return `<section class="daily extras">
       <div class="rhythm-panel uli-card">
-        <div class="rhythm-head"><strong>${s.uliHidden ? '' : sticker('green')}${calm() ? 'Помощник Ули' : 'Ули'}</strong>${pause ? '<span>Давно не виделись</span>' : (said?.source === 'llm' || pause?.source === 'llm') ? '<span class="lime">ИИ</span>' : ''}</div>
+        <div class="rhythm-head"><strong>${s.uliHidden ? '' : sticker('green')}Ули</strong>${pause ? '<span>Давно не виделись</span>' : (said?.source === 'llm' || pause?.source === 'llm') ? '<span class="lime">ИИ</span>' : ''}</div>
         <p class="uli-text">${escapeHTML(line)}</p>${offer ? `<p class="uli-offer"><b>${escapeHTML(offer.title)}.</b> ${escapeHTML(offer.terms)}</p>` : ''}
         <div class="uli-actions">${btn('weekly', 'Итог недели', 'chip-btn')}${btn('askuli', 'Спросить Ули', 'chip-btn')}</div>
       </div>
-      ${btn('family', `<span class="rhythm-head"><strong>${icon('people')} ${calm() ? 'Семья' : 'Семейный стрик'}</strong><span>${fam} ${dayWord(fam)} ${calm() ? 'подряд' : 'вместе'}</span></span><span class="rhythm-week family" style="grid-template-columns:repeat(${cols},1fr)">${fm.map(m => `<span class="${paidToday(m.id) ? 'marked' : ''} ${m.id === 'me' ? 'now-me' : ''}">${escapeHTML(m.name)}<b>${paidToday(m.id) ? '✓' : '·'}</b></span>`).join('')}${(s.family || []).length ? '' : '<span class="add">Семья<b>+</b></span>'}</span>`, 'rhythm-panel family-card')}
-      ${calm() ? '' : btn('budget', `<span class="rhythm-head"><strong>${icon('clock')} Умный бюджет</strong><span class="lime">7 дней</span></span><span class="budget-stats"><span><b>${b.count}</b>оплат улыбкой</span><span><b>${Math.max(0, Math.round(b.secondsSaved / 60))} мин</b>у касс сэкономлено</span><span><b>${fmt(b.total)} ₽</b>без карты и телефона</span></span>`, 'rhythm-panel budget-card')}
+      ${btn('family', `<span class="rhythm-head"><strong>${icon('people')} Семейный стрик</strong><span>${fam} ${dayWord(fam)} вместе</span></span><span class="rhythm-week family" style="grid-template-columns:repeat(${cols},1fr)">${fm.map(m => `<span class="${paidToday(m.id) ? 'marked' : ''} ${m.id === 'me' ? 'now-me' : ''}">${escapeHTML(m.name)}<b>${paidToday(m.id) ? '✓' : '·'}</b></span>`).join('')}${(s.family || []).length ? '' : '<span class="add">Семья<b>+</b></span>'}</span>`, 'rhythm-panel family-card')}
+      ${btn('budget', `<span class="rhythm-head"><strong>${icon('clock')} Умный бюджет</strong><span class="lime">7 дней</span></span><span class="budget-stats"><span><b>${b.count}</b>оплат улыбкой</span><span><b>${Math.max(0, Math.round(b.secondsSaved / 60))} мин</b>у касс сэкономлено</span><span><b>${fmt(b.total)} ₽</b>без карты и телефона</span></span>`, 'rhythm-panel budget-card')}
     </section>`;
   }
 
