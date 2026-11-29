@@ -1,4 +1,4 @@
-# Сбер Улыбка
+# Сбер Улыбка (SmilePay)
 
 Приложение для iPhone использует Capacitor и встроенный WKWebView. [Сборка, проверка и установка IPA через USB из Windows](IOS-WINDOWS.md).
 
