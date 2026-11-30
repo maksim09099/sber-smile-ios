@@ -139,15 +139,15 @@
   }
   const screens=window.makeSmileScreens({getState:()=>state,today,goalDays,goalDone,goalExpired,duoDone,icon,btn,navHTML,mapPage,bankPage,escapeHTML});
   const bank=window.makeBankScreens({getState:()=>state,today,icon,btn,sticker:screens.sticker,escapeHTML,fmt:screens.fmt,features,catalog,streak:()=>screens.streak(),levelName:screens.levelName});
-  const bankViews={login:()=>bank.login(pinCode.length),sber:bank.sber,savings:bank.savings,payments:bank.payments,history:bank.history};
-  let renderedPage = null, pinCode = '';
+  const bankViews={sber:bank.sber,savings:bank.savings,payments:bank.payments,history:bank.history};
+  let renderedPage = null;
   // Сбер Улыбка — мини-приложение внутри банка: свои экраны и своё нижнее меню по макетам Figma.
   const isMini = page => smilePages.has(page) || page === 'welcome' || page === 'setup' || page === 'map';
   function currentPage(){
+    // Приложение начинается с обложки «Сбер Улыбка», как в макетах: обложка → подключение → главная.
     let page=location.hash.slice(1);
-    if(!state.loggedIn)return 'login';
-    if(page==='smile')page='home';
-    if(!routes.has(page)||page==='login')return 'sber';
+    if(page==='smile'||page==='login')page='home';
+    if(!routes.has(page))return state.entered?'home':'welcome';
     if(smilePages.has(page)&&!state.entered)return 'welcome';
     return page;
   }
@@ -157,10 +157,10 @@
     document.documentElement.classList.toggle('simple-mode',!!state.simpleMode);
     document.documentElement.classList.toggle('uli-off',!!state.uliHidden);
     const mini=isMini(page);
-    const intro=page==='welcome'||page==='setup'||page==='login';
+    const intro=page==='welcome'||page==='setup';
     const navigation=intro?'':`<nav class="smile-nav" aria-label="${mini?'Разделы Сбер Улыбки':'Разделы СберБанк Онлайн'}">${navHTML(page)}</nav>`;
     const brand=mini?`<a class="brand-home" href="#home">${screens.sticker('ink')}<span>Сбер Улыбка</span></a>`:`<a class="brand-home" href="#sber"><span class="sber-mark">${icon('check')}</span><span>СберБанк Онлайн</span></a>`;
-    const top=mini&&page!=='setup'?bank.miniBar():'';
+    const top='';
     const body=bankViews[page]?bankViews[page]():screens.view(page)+(page==='home'?bank.homeExtras():'');
     const fab=state.expert&&page!=='login'?btn('expert','Эксперт','expert-fab'):'';
     main.innerHTML=`<article class="phone screen-${page} ${mini?'mini-app':'bank-theme'}" data-page="${page}">
@@ -365,13 +365,16 @@
       <p class="small-note">Время считаем как ~18 секунд на оплату: не нужно доставать телефон или карту.</p>${btn('weekly', 'Итог недели от Ули', 'primary block')}`);
   }
 
-  /* ---------- Вход, платежи ЖКХ ---------- */
+  /* ---------- Вход по улыбке, платежи ЖКХ ---------- */
+  // «У меня уже есть биометрия»: вход по настоящей камере (лицо в кадре → улыбка) сразу на главную.
   function finishLogin(how) {
     state.loggedIn = true;
+    state.entered = true;
+    state.facePractice = true;
     persist();
     close();
-    nav('sber');
-    notify(how === 'smile' ? 'Вход выполнен улыбкой' : how === 'skip' ? 'Вход без камеры — только для демо' : 'Вход выполнен по коду');
+    nav('home');
+    notify(how === 'skip' ? 'Вход без камеры — только для демо' : 'Вход выполнен улыбкой');
   }
   function gosSheet(id) {
     const item = bank.gosList.find(g => g[0] === id);
@@ -778,9 +781,8 @@
           break;
         }
       case 'existing':
-        // «Биометрия уже есть» больше не пропускает проверку: сначала камера, потом вход.
-        if (state.facePractice) { state.entered = true; persist(); nav('smile'); }
-        else registration('enter');
+        // «Биометрия уже есть» не пропускает проверку: вход по улыбке через камеру.
+        faceLogin();
         break;
       case 'finishsetup':
         if (!state.facePractice) { registration(); break; }
@@ -820,13 +822,7 @@
       case 'loginsmile':
         faceLogin();
         break;
-      case 'pindigit':
-        if (pinCode.length < 5) pinCode += id;
-        render();
-        if (pinCode.length === 5) { pinCode = ''; setTimeout(() => finishLogin('pin'), 180); }
-        break;
-      case 'pinback':
-        pinCode = pinCode.slice(0, -1); render(); break;
+      case 'gobank': nav('sber'); break;
       case 'gosmile': nav('smile'); break;
       case 'qrinfo':
         show('Оплата по QR', `<p>QR-код требует достать телефон, открыть приложение и навести камеру. Улыбкой — просто посмотреть в терминал.</p><a class="secondary block" href="${qrInfo}" target="_blank" rel="noopener">Как платить по QR</a>${btn('pay', 'Попробовать улыбкой', 'primary block')}`);
@@ -878,7 +874,7 @@
         show('Сбросить демо-данные?', `<p>Удалим оплаты, прогресс, семью и настройки на этом устройстве. Отменить нельзя.</p>${btn('resetconfirm','Сбросить','primary block')}${btn('close','Отмена','secondary block')}`);
         break;
       case 'resetconfirm':
-        state = {...fresh(), loggedIn: true, expert: true}; persist(); close(); nav('sber'); notify('Демо-данные сброшены'); break;
+        state = {...fresh(), expert: true}; persist(); close(); nav('welcome'); notify('Демо-данные сброшены'); break;
       case 'duo':
         duo();
         break;

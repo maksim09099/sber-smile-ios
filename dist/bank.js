@@ -1,4 +1,4 @@
-/* Оболочка СберБанк Онлайн (тёмная тема, как в приложении банка) и встраивание Smile Pay.
+/* Оболочка СберБанк Онлайн (светлая тема) и встраивание Сбер Улыбки.
  * Smile Pay — мини-приложение внутри банка: открывается кнопкой под QR и «щитом»
  * и выглядит строго по макетам Figma команды (Сбер Улыбка). */
 window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, sticker, escapeHTML, fmt, features, catalog, streak, levelName }) {
@@ -6,7 +6,6 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
   const members = () => [{ id: 'me', name: 'Ты' }, ...(state().family || [])];
   const verdictLabel = { full: 'Зачтено', streak: 'Только стрик', none: 'Не засчитано' };
   const firstName = () => state().nickname || 'Алина';
-  const partOfDay = () => { const h = new Date().getHours(); return h < 5 ? 'доброй ночи' : h < 12 ? 'доброе утро' : h < 18 ? 'добрый день' : 'добрый вечер'; };
   const dayWord = n => n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней';
 
   /* Реплика Ули в шторках: как строка приветствия в макете — стикер слева, текст справа. */
@@ -22,18 +21,6 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
   }
 
   /* ---------- Банк ---------- */
-
-  // Вход как в приложении банка: код из 5 цифр или биометрия (кнопка слева от нуля).
-  function login(pinLength = 0) {
-    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    return `<section class="sb-login">
-      <div class="sb-login-head"><span class="sb-avatar big">${escapeHTML(firstName().slice(0, 1))}</span><strong>${escapeHTML(firstName())}, ${partOfDay()}</strong><small>Введите код для входа</small></div>
-      <div class="pin-dots" aria-label="Введено цифр: ${pinLength} из 5">${[0, 1, 2, 3, 4].map(i => `<i class="${i < pinLength ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="pin-pad">${keys.map(k => btn('pindigit', k, 'pin-key', `data-id="${k}"`)).join('')}
-        ${btn('loginsmile', icon('scan'), 'pin-key pin-face', 'aria-label="Войти по биометрии"')}${btn('pindigit', '0', 'pin-key', 'data-id="0"')}${btn('pinback', '⌫', 'pin-key pin-back', 'aria-label="Стереть"')}</div>
-      ${btn('loginsmile', `${icon('smile')}Войти по улыбке`, 'sb-face-login')}
-      <p class="sb-note">Камера проверяет, что перед ней живой человек и он улыбается. В демо подойдёт и любой код.</p></section>`;
-  }
 
   // Главная банка по раскладке СберБанк Онлайн; Smile Pay — кнопка под QR и «щитом».
   function sber() {
@@ -114,11 +101,6 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
 
   /* ---------- Сбер Улыбка (мини-приложение, макеты Figma) ---------- */
 
-  // Строка возврата в банк над экранами мини-приложения.
-  function miniBar() {
-    return `<div class="mini-top"><a href="#sber" class="round-action" aria-label="Вернуться в СберБанк Онлайн">‹</a><span>Сбер Улыбка</span></div>`;
-  }
-
   // Дополнительные карточки главной в тех же компонентах, что «Стрик» в макете.
   function homeExtras() {
     const s = state(), b = features.budget(s.events, today());
@@ -154,5 +136,5 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
       <button class="primary block">${icon('scan')} Оплатить улыбкой</button></form>`;
   }
 
-  return { login, sber, savings, payments: paymentsPage, history: historyPage, miniBar, homeExtras, terminalSheet, offerCard, uliBubble, gosList, verdictLabel };
+  return { sber, savings, payments: paymentsPage, history: historyPage, homeExtras, terminalSheet, offerCard, uliBubble, gosList, verdictLabel };
 };
