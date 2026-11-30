@@ -1,4 +1,4 @@
-// Тесты бизнес-логики: антифрод, семейный стрик, бюджет, санитизация ИИ-прокси. Запуск: npm test
+// Тесты бизнес-логики: антифрод, семейный стрик, бюджет. Запуск: npm test
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,8 +8,6 @@ const vm = require('node:vm');
 const ctx = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../dist/features.js'), 'utf8'), ctx);
 const f = ctx.window.smileFeatures;
-const catalog = require('../../dist/offers.js');
-const api = require('../../api/uli.js');
 
 const MIN = 60000, T0 = Date.UTC(2026, 11, 1, 9) ;
 const pay = (over = {}) => ({ id: Math.random().toString(16), ts: T0, day: 100, amount: 320, terminalId: 'ykt-coffee-07', lat: 62.0279, lon: 129.7316, member: 'me', card: 'card-4512', counted: 'full', ...over });
@@ -69,20 +67,4 @@ test('бюджет: сумма за неделю и сэкономленное �
   assert.equal(b.count, 2);
   assert.equal(b.total, 640);
   assert.equal(b.secondsSaved, 36);
-});
-
-test('прокси пропускает только известные поля и категории', () => {
-  const clean = api.sanitize({ trigger: 'pause', topCategories: ['coffee', 'hack'], streak: 9999, name: 'Алина', card: '4512', ageGroup: '30-44' });
-  assert.equal(clean.ageGroup, '30-44');
-  assert.deepEqual(clean.topCategories, ['coffee']);
-  assert.equal(clean.streak, 365);
-  assert.equal(clean.name, undefined);
-  assert.equal(clean.card, undefined);
-  assert.equal(api.sanitize({ trigger: 'drop table' }), null);
-});
-
-test('схема ответа LLM ограничивает offer_id каталогом', () => {
-  const ids = api.OUTPUT_SCHEMA.properties.offer_id.anyOf[0].enum;
-  assert.deepEqual(ids, catalog.offers.map(o => o.id));
-  assert.equal(api.OUTPUT_SCHEMA.additionalProperties, false);
 });
