@@ -1,4 +1,4 @@
-/* Вход в СберБанк Онлайн улыбкой: настоящая фронтальная камера и MediaPipe на устройстве.
+/* Вход в Сбер Улыбку по улыбке: настоящая фронтальная камера и MediaPipe на устройстве.
  * Шаги: одно лицо смотрит прямо в камеру → улыбка → вход. Видео и точки лица не сохраняются.
  * Честная граница прототипа: проверяем живое лицо и улыбку, а не личность — сравнение
  * с образцом биометрии в продукте делает банк. */
@@ -77,7 +77,7 @@
     const button = (act, label, css = 'secondary') => `<button type="button" class="${css}" data-login="${act}">${label}</button>`;
     const message = (title, detail, symbol = '◎') => { $('.bio-copy h3').textContent = title; $('.bio-copy p').textContent = detail; $('.direction-icon').textContent = symbol; };
     const dots = step => root.querySelectorAll('.bio-dots i').forEach((d, i) => { d.classList.toggle('on', i < step); d.classList.toggle('active', i === step); });
-    const baseActions = () => { actions.innerHTML = button('code', 'Ввести код'); };
+    const baseActions = () => { actions.innerHTML = button('code', 'Отмена'); };
 
     function stopCapture() {
       clearTimeout(timer);
@@ -89,7 +89,7 @@
     function fail(title, detail) {
       request++; stopCapture(); stage.dataset.phase = 'error'; status.textContent = 'Камера остановлена';
       dots(-1); message(title, detail, '!'); note.textContent = '';
-      actions.innerHTML = button('retry', 'Попробовать снова', 'primary') + button('code', 'Ввести код') + (allowSkip ? button('skip', 'Без камеры (режим эксперта)', 'textbtn') : '');
+      actions.innerHTML = button('retry', 'Попробовать снова', 'primary') + button('code', 'Отмена') + (allowSkip ? button('skip', 'Без камеры (режим эксперта)', 'textbtn') : '');
     }
     function drawGuide(face) {
       if (!face || !face[1]) { trace.style.visibility = 'hidden'; return; }
@@ -102,7 +102,7 @@
     function succeed(viaSkip) {
       request++; stopCapture(); stage.dataset.phase = 'done'; dots(2);
       status.textContent = viaSkip ? 'Пропущено' : 'Готово';
-      message(viaSkip ? 'Вход без камеры' : 'Улыбка распознана', viaSkip ? 'Режим эксперта: только для демонстрации.' : 'Входим в СберБанк Онлайн…', '✓');
+      message(viaSkip ? 'Вход без камеры' : 'Улыбка распознана', viaSkip ? 'Режим эксперта: только для демонстрации.' : 'Входим в Сбер Улыбку…', '✓');
       actions.innerHTML = ''; note.textContent = '';
       setTimeout(() => { if (active) onSuccess?.({ skipped: !!viaSkip }); }, viaSkip ? 400 : 900);
     }
@@ -129,7 +129,7 @@
             : 'Видео обрабатывается на устройстве и не сохраняется.';
         }
       } catch (error) {
-        if (active && id === request) fail('Обработка прервалась', 'Попробуйте ещё раз или войдите по коду.');
+        if (active && id === request) fail('Обработка прервалась', 'Попробуйте ещё раз.');
         return;
       }
       timer = setTimeout(() => loop(id), 80);
@@ -140,18 +140,18 @@
       stage.dataset.phase = 'starting'; status.textContent = 'Подключение'; dots(0); note.textContent = '';
       message('Разрешите доступ к камере', 'Войдём по улыбке. Кадры остаются на устройстве.');
       baseActions();
-      if (!navigator.mediaDevices?.getUserMedia) { fail('Камера недоступна', 'Откройте ссылку в Chrome, Edge или Safari или войдите по коду.'); return; }
+      if (!navigator.mediaDevices?.getUserMedia) { fail('Камера недоступна', 'Откройте ссылку в Chrome, Edge или Safari.'); return; }
       try {
         const media = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } } });
         if (!active || request !== id) { media.getTracks().forEach(t => t.stop()); return; }
         stream = media; video.playsInline = true; video.muted = true; video.srcObject = media;
         stage.classList.add('live');
-        media.getVideoTracks()[0].onended = () => { if (active && id === request) fail('Камера отключилась', 'Проверьте камеру или войдите по коду.'); };
+        media.getVideoTracks()[0].onended = () => { if (active && id === request) fail('Камера отключилась', 'Проверьте камеру и попробуйте снова.'); };
         await video.play();
       } catch (err) {
         if (!active || id !== request) return;
         const denied = err.name === 'NotAllowedError' || err.name === 'SecurityError';
-        fail(denied ? 'Нужен доступ к камере' : 'Камера недоступна', denied ? 'Разрешите камеру для этой страницы или войдите по коду.' : 'Подключите камеру или войдите по коду.');
+        fail(denied ? 'Нужен доступ к камере' : 'Камера недоступна', denied ? 'Разрешите камеру для этой страницы.' : 'Подключите камеру и попробуйте снова.');
         return;
       }
       status.textContent = 'Камера включена';
@@ -161,7 +161,7 @@
         if (!active || id !== request) { detector.close(); return; }
         model = detector;
       } catch (error) {
-        if (active && id === request) fail('Анализ лица недоступен', 'Не удалось запустить модуль на устройстве. Войдите по коду.');
+        if (active && id === request) fail('Анализ лица недоступен', 'Не удалось запустить модуль на устройстве. Попробуйте ещё раз.');
         return;
       }
       stage.dataset.phase = 'align';

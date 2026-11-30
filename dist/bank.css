@@ -1,89 +1,73 @@
-/* ===== Оболочка СберБанк Онлайн: тёмная тема, как в приложении банка ===== */
+/* ===== Оболочка СберБанк Онлайн: светлая тема ===== */
 .phone.bank-theme{
-  --sb-bg:#121212;--sb-card:#1f1f21;--sb-card-2:#2a2a2d;--sb-line:#2c2c2f;
-  --sb-text:#fff;--sb-muted:#9b9ba1;--sb-green:#21a038;--sb-link:#3ec26b;
+  --sb-bg:#f2f4f3;--sb-card:#fff;--sb-card-2:#e9eeeb;--sb-line:#e5eae7;
+  --sb-text:#151916;--sb-muted:#6b746e;--sb-green:#21a038;--sb-link:#1a8f32;
   background:var(--sb-bg);color:var(--sb-text);font-family:Inter,"Segoe UI",sans-serif
 }
 .bank-theme .phone-scroll{padding-top:0}
-.bank-theme h1,.bank-theme h2{font-family:Inter,"Segoe UI",sans-serif;letter-spacing:-.02em}
 .bank-theme .icon{stroke-width:1.9}
 .brand-home{gap:9px;font-weight:720}
-.screen-login .app-header{display:none!important}
 .sber-mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#21a038;color:#fff;flex:none}
 .sber-mark .icon{width:17px;height:17px;stroke-width:3}
 
 /* Нижнее меню банка */
-.bank-theme .smile-nav{background:#1c1c1e;border-color:#1c1c1e;border-radius:0}
-.bank-theme .smile-nav a{color:#8e8e93}
-.bank-theme .smile-nav a.active{color:#fff}
+.bank-theme .smile-nav{background:#fff;border-color:var(--sb-line)}
+.bank-theme .smile-nav a{color:#7b847e}
+.bank-theme .smile-nav a.active{color:var(--sb-text)}
 .bank-theme .smile-nav .icon,.bank-theme .smile-nav .active .icon{background:none;color:inherit}
 .bank-theme .smile-nav .active .icon{color:var(--sb-green)}
-.bank-theme .smile-nav a[href="#smile"] .icon{color:#d6ff39}
+.bank-theme .smile-nav a[href="#smile"] .icon{color:var(--sb-green)}
 
-/* Вход по коду */
-.sb-login{min-height:calc(100dvh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:36px 0 16px;text-align:center}
-.sb-login-head{display:grid;justify-items:center;gap:6px}
-.sb-login-head strong{font-size:20px;font-weight:600;margin-top:8px}
-.sb-login-head small{font-size:15px!important;color:var(--sb-muted)}
 .sb-avatar{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;background:var(--sb-green);color:#fff;font-weight:700;font-size:18px}
-.sb-avatar.big{width:76px;height:76px;font-size:30px}
-.pin-dots{display:flex;gap:16px}
-.pin-dots i{width:14px;height:14px;border-radius:50%;border:1.5px solid #5d5d62}
-.pin-dots i.on{background:var(--sb-green);border-color:var(--sb-green)}
-.pin-pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px 30px}
-.pin-key{width:76px;height:76px;border-radius:50%;font-size:30px;font-weight:400;color:#fff!important;background:var(--sb-card)!important}
-.pin-key:active{background:var(--sb-card-2)!important}
-.pin-face,.pin-back{background:none!important;font-size:26px}
-.pin-face .icon{width:32px;height:32px;color:var(--sb-green)}
 .sb-note{color:var(--sb-muted);font-size:13px;line-height:1.4;margin:14px 0}
 
 /* Главная банка */
-.sb-home,.sb-page{display:grid;gap:0}
-.sb-top{margin:0 calc(var(--gutter) * -1);padding:max(16px,env(safe-area-inset-top)) var(--gutter) 22px;border-radius:0 0 32px 32px;background:linear-gradient(172deg,#0d3a40 0%,#0f4f55 55%,#11605f 100%)}
+.sb-home,.sb-page{display:grid;gap:0;grid-template-columns:minmax(0,1fr)}
+.sb-top{min-width:0;margin:0 calc(var(--gutter) * -1);padding:max(16px,env(safe-area-inset-top)) var(--gutter) 22px;border-radius:0 0 32px 32px;background:linear-gradient(172deg,#e6f7eb 0%,#cdeed7 100%)}
 .sb-top-row{display:flex;align-items:center;gap:10px}
-.sb-search{flex:1;display:flex;align-items:center;gap:8px;padding:11px 14px;border-radius:16px;background:#ffffff24;color:#ffffffa6;font-size:16px}
+.sb-search{flex:1;display:flex;align-items:center;gap:8px;padding:11px 14px;border-radius:16px;background:#ffffffcc;color:var(--sb-muted);font-size:16px}
 .sb-search .icon{width:20px;height:20px}
-.sb-icon{display:grid;place-items:center;width:40px;height:40px;color:#fff!important}
+.sb-icon{display:grid;place-items:center;width:40px;height:40px;color:var(--sb-text)!important}
 .sb-icon .icon{width:24px;height:24px}
-.sb-wallet-label{display:block;margin-top:24px;font-size:15px;color:#ffffffb3}
+.sb-wallet-label{display:block;margin-top:24px;font-size:15px;color:#4d5a52}
 .sb-wallet{display:block;margin:2px 0 16px;font-size:34px;font-weight:700;letter-spacing:-.02em}
-.sb-wallet span{color:#ffffff8c}
-.sb-wallet b{font-size:24px;color:#ffffff99;font-weight:500}
-.sb-wallet-row{display:flex;gap:10px;align-items:flex-start}
+.sb-wallet span{color:#7b867f}
+.sb-wallet b{font-size:24px;color:#7b867f;font-weight:500}
+.sb-wallet-row{display:flex;gap:10px;align-items:flex-start;min-width:0}
 .sb-side{display:grid;gap:10px;flex:none}
-.sb-square{display:grid;place-items:center;width:64px;height:64px;border-radius:20px;background:#ffffff1a;color:#fff!important}
+.sb-square{display:grid;place-items:center;width:64px;height:64px;border-radius:20px;background:#fff;color:var(--sb-text)!important;box-shadow:0 2px 10px #12351d12}
 .sb-square .icon{width:28px;height:28px}
-.sb-smile{background:#d6ff3924;box-shadow:inset 0 0 0 1.5px #d6ff39b3}
+.sb-smile{background:#071411;box-shadow:0 0 0 2px #d6ff39,0 4px 14px #12351d26}
 .sb-smile-face .sticker{width:42px}
 .sb-smile-face .icon{color:#d6ff39}
 .sb-cards{flex:1;min-width:0;display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
 .sb-cards::-webkit-scrollbar{display:none}
-.sb-card{flex:none;width:150px;min-height:138px;display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:22px;background:#ffffff1a;color:#fff!important;text-align:left}
+.sb-card{flex:none;width:150px;min-height:138px;display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:22px;background:#fff;color:var(--sb-text)!important;text-align:left;box-shadow:0 2px 10px #12351d12}
 .sb-card-icon{margin-bottom:auto;display:grid;place-items:center;width:34px;height:34px;border-radius:50%}
 .sb-card-icon.card{border-radius:8px;width:40px;height:28px;background:linear-gradient(135deg,#1f7a46,#2fbf63)}
 .sb-card-icon.card .icon{opacity:0}
-.sb-card-icon.spasibo{background:var(--sb-green);font-weight:800;font-size:17px}
+.sb-card-icon.spasibo{background:var(--sb-green);color:#fff;font-weight:800;font-size:17px}
 .sb-card-icon.smile{background:#d6ff39;color:#0b1f16}
 .sb-card-icon.smile .icon{width:22px;height:22px}
 .sb-card strong{font-size:20px;font-weight:600}
-.sb-card small{font-size:13px!important;color:#ffffff99}
-.sb-banner{display:flex;align-items:center;gap:14px;width:100%;margin:16px 0 4px;padding:18px;border-radius:22px;background:var(--sb-card);color:#fff!important;text-align:left}
+.sb-card small{font-size:13px!important;color:var(--sb-muted)}
+.sb-banner{display:flex;align-items:center;gap:14px;width:100%;margin:16px 0 4px;padding:18px;border-radius:22px;background:linear-gradient(110deg,#c7b8ff,#e7ff8f);color:#071411!important;text-align:left}
 .sb-banner-text{flex:1;display:grid;gap:4px}
-.sb-banner strong{font-size:18px;font-weight:600;line-height:1.25}
-.sb-banner small{font-size:14px!important;color:var(--sb-muted)}
+.sb-banner strong{font-size:18px;font-weight:700;line-height:1.25}
+.sb-banner small{font-size:14px!important;color:#2f3a33}
 .sb-banner .sticker{width:64px}
-.sb-block{margin-top:24px;display:grid;gap:14px}
+.sb-block{margin-top:24px;display:grid;gap:14px;min-width:0}
 .sb-head{display:flex;align-items:baseline;justify-content:space-between}
-.sb-head h2{font-size:24px;font-weight:700}
+.bank-theme .sb-head h2{font:700 24px/1.15 Inter,"Segoe UI",sans-serif;letter-spacing:-.02em}
 .sb-head a,.sb-head span{color:var(--sb-link);font-size:16px;font-weight:500}
 .sb-people{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none}
 .sb-person{flex:none;display:grid;justify-items:center;gap:6px;width:74px;text-align:center}
-.sb-person i{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:#3a3a3d;font-style:normal;font-weight:600;font-size:22px}
-.sb-person.new i{background:var(--sb-green)}
+.sb-person i{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:#e2e8e4;font-style:normal;font-weight:600;font-size:22px;color:#3d4a42}
+.sb-person.new i{background:var(--sb-green);color:#fff}
 .sb-person.new small{color:var(--sb-link)}
 .sb-person small{font-size:13px!important;line-height:1.2}
 .sb-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.sb-tile{display:flex;flex-direction:column;gap:2px;min-height:124px;padding:14px;border-radius:20px;background:var(--sb-card)}
+.sb-tile{display:flex;flex-direction:column;gap:2px;min-height:124px;padding:14px;border-radius:20px;background:#fff;box-shadow:0 2px 10px #12351d0d}
 .sb-tile strong{margin-top:auto;font-size:18px;font-weight:600}
 .sb-tile small{font-size:12px!important;color:var(--sb-muted)}
 .sb-tile-icon,.sb-row-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;flex:none;color:#fff}
@@ -95,14 +79,14 @@
 
 /* Страницы банка: Накопления, Платежи, История */
 .sb-page{padding-top:max(22px,env(safe-area-inset-top))}
-.sb-title{font-size:32px;font-weight:700;margin:0 0 16px}
-.sb-sub{font-size:15px!important;font-weight:600;color:var(--sb-muted);margin:18px 0 8px}
+.bank-theme .sb-title{font:700 32px/1.15 Inter,"Segoe UI",sans-serif;letter-spacing:-.02em;margin:0 0 16px}
+.bank-theme .sb-sub{font-size:15px;font-weight:600;color:var(--sb-muted);margin:18px 0 8px;letter-spacing:0}
 .sb-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
-.sb-chips span{flex:none;padding:9px 16px;border-radius:20px;background:var(--sb-card-2);font-size:14px;font-weight:500}
-.sb-chips span:first-child{background:#fff;color:#121212}
-.sb-list{display:grid;background:var(--sb-card);border-radius:22px;overflow:hidden}
+.sb-chips span{flex:none;padding:9px 16px;border-radius:20px;background:#fff;border:1px solid var(--sb-line);font-size:14px;font-weight:500}
+.sb-chips span:first-child{background:var(--sb-green);border-color:var(--sb-green);color:#fff}
+.sb-list{display:grid;background:#fff;border-radius:22px;overflow:hidden}
 .sb-list.flat{background:none;border-radius:0;overflow:visible}
-.sb-row{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;color:#fff!important;text-align:left}
+.sb-row{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;color:var(--sb-text)!important;text-align:left}
 .sb-list:not(.flat) .sb-row+.sb-row{border-top:1px solid var(--sb-line)}
 .sb-list.flat .sb-row{padding:12px 0}
 .sb-row-main{flex:1;min-width:0;display:grid;gap:2px}
@@ -111,7 +95,7 @@
 .sb-row-side{display:grid;justify-items:end;gap:4px;flex:none}
 .sb-row-sum{font-size:16px;font-weight:500;white-space:nowrap}
 .sb-row>b{color:var(--sb-muted);font-size:22px;font-weight:400}
-.sb-panel{display:grid;gap:4px;padding:18px;border-radius:22px;background:var(--sb-card);margin-bottom:12px}
+.sb-panel{display:grid;gap:4px;padding:18px;border-radius:22px;background:#fff;margin-bottom:12px}
 .sb-panel small{color:var(--sb-muted);font-size:14px!important}
 .sb-big{font-size:32px;font-weight:700}
 .sb-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:16px;background:var(--sb-green);color:#fff!important;font-weight:600;font-size:16px}
@@ -121,19 +105,9 @@
 .verdict.full{background:#d6ff39;color:#0b1f16}
 .verdict.streak{background:#ffe08a;color:#4a3500}
 .verdict.none{background:#ffd2c4;color:#8a2a10}
-.bank-theme .verdict.full{background:#21a03833;color:#6ee08a}
-.bank-theme .verdict.streak{background:#ffc4001f;color:#ffd166}
-.bank-theme .verdict.none{background:#ff5a3c24;color:#ff9a85}
 .verdict-line{margin:10px 0;line-height:1.45}
 
 /* ===== Сбер Улыбка — мини-приложение по макетам Figma ===== */
-.mini-top{display:flex;align-items:center;gap:10px;margin:0 0 12px}
-.mini-top .round-action{font-size:22px;line-height:1;padding-bottom:3px}
-.mini-top span{font-size:13px;font-weight:650;color:var(--muted)}
-.screen-welcome .mini-top{position:absolute;z-index:3;top:max(16px,env(safe-area-inset-top));left:var(--gutter);margin:0}
-.screen-welcome .mini-top span{display:none}
-.screen-welcome .mini-top .round-action{background:#ffffff8c;border-color:#ffffffb3}
-
 .daily.extras{margin-top:13px}
 .extras .rhythm-panel{display:block;width:100%;text-align:left}
 .rhythm-head strong{display:inline-flex;align-items:center;gap:7px}
@@ -245,29 +219,19 @@ html.simple-mode .float-tag{display:none}
 
 /* Десктоп */
 @media(min-width:760px){
-  .bank-theme .app-header{background:#121212;border-color:#262628}
-  .bank-theme .brand-home{color:#fff}
-  .bank-theme .smile-nav a.active{background:#262628}
   .sb-home,.sb-page{max-width:720px;margin-inline:auto;width:100%}
   .sb-top{margin:18px 0 0;border-radius:32px}
-  .sb-login{min-height:calc(100dvh - 120px)}
-  .mini-top{display:none}
   .daily.extras{grid-template-columns:1fr 1fr 1fr}
   .expert-fab{bottom:24px}
 }
 
-/* Исправления вёрстки банка: лента карточек не растягивает страницу; банковский шрифт заголовков */
-.sb-home,.sb-page{grid-template-columns:minmax(0,1fr)}
-.sb-top,.sb-wallet-row,.sb-block{min-width:0}
-.bank-theme .sb-title,.bank-theme .sb-head h2,.bank-theme h1,.bank-theme h2{font-family:Inter,"Segoe UI",sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.15}
-.bank-theme .sb-title{font-size:32px}
-.bank-theme .sb-head h2{font-size:24px}
-.bank-theme .sb-sub{font-size:15px;font-weight:600;letter-spacing:0}
-
-/* Вход по улыбке */
-.sb-face-login{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:24px;background:#d6ff3924;color:#d6ff39!important;font-weight:600;font-size:16px;box-shadow:inset 0 0 0 1.5px #d6ff3999}
-.sb-face-login .icon{width:22px;height:22px}
+/* Вход по улыбке: шаги в шторке камеры */
 .registration-sheet .bio-dots.two{grid-template-columns:repeat(2,1fr)}
 .registration-sheet .bio-dots.two i{font-size:11px}
 .registration-sheet .bio-dots.two .on{background:var(--capture-lime);color:var(--capture-ink)}
 .registration-sheet .bio-dots.two .active{background:#20313d;color:#f2fff0;box-shadow:inset 0 0 0 1.5px var(--capture-lime)}
+
+/* Индикатор слайдов на обложке, как в макете */
+.arrival-dots{display:flex;justify-content:center;gap:5px;margin:0 0 8px}
+.arrival-dots i{width:7px;height:7px;border-radius:4px;background:#07141166}
+.arrival-dots i.on{width:22px;background:#071411}
