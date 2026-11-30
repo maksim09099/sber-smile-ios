@@ -113,9 +113,8 @@
 .rhythm-head strong{display:inline-flex;align-items:center;gap:7px}
 .rhythm-head strong .sticker{width:28px}
 .rhythm-head span.lime{background:var(--acid);color:#0b1f16}
-.uli-text{font-size:15px;line-height:1.42}
-.uli-offer{margin-top:8px;font-size:14px;color:var(--muted)}
-.uli-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.offer-text{font-size:15px;line-height:1.42}
+.offer-terms{margin-top:8px;font-size:14px;color:var(--muted)}
 .rhythm-week.family{display:grid}
 .rhythm-week.family span{background:#eef8ea;font-size:12px}
 .rhythm-week.family span.marked{background:var(--acid)}
@@ -145,10 +144,6 @@
   #sheet:not(.registration-sheet)::before{content:'';position:absolute;top:8px;left:50%;width:40px;height:4px;border-radius:2px;background:#c9dcc4;transform:translateX(-50%)}
 }
 
-.uli-line{display:flex;align-items:center;gap:11px;margin:12px 0;padding:12px 14px;border-radius:20px;background:var(--surface,#fff);border:1px solid var(--line)}
-.uli-line .sticker{width:42px}
-.uli-line p{font-size:15px}
-.uli-line.plain{display:block}
 .offer-card{position:relative;isolation:isolate;overflow:hidden;display:grid;gap:4px;margin-top:10px;padding:16px;border-radius:22px;background:#b8a7ff;color:#0b1f16}
 .offer-card:after{content:'';position:absolute;top:-30%;right:-8%;width:90px;height:80px;background:#ffa9dd;clip-path:var(--rosette);z-index:-1;transform:rotate(-14deg)}
 .offer-card .black-chip{justify-self:start}
@@ -179,8 +174,6 @@
 .scan-anim .sticker{width:110px;position:relative;z-index:1}
 .scan-anim .ring{position:absolute;top:14px;width:136px;height:136px;border-radius:50%;border:3px solid #209b40}
 .scan-anim p{font-weight:650}
-.uli-loading{display:grid;justify-items:center;gap:10px;padding:20px 0}
-.uli-loading .sticker{width:80px}
 
 /* Бюджет и режим эксперта в шторках */
 .budget-top{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px}
@@ -197,14 +190,13 @@
 
 @media(prefers-reduced-motion:no-preference){
   html:not(.simple-mode) .scan-anim .ring{animation:scan-pulse 1.1s ease-in-out infinite}
-  html:not(.simple-mode) .uli-loading .sticker{animation:mascot-float 1.6s ease-in-out infinite}
 }
 @keyframes scan-pulse{0%{transform:scale(.86);opacity:1}100%{transform:scale(1.18);opacity:0}}
 
 /* Простой режим 30+: крупнее, спокойнее, меньше элементов */
 html.simple-mode .phone{font-size:17px}
 html.simple-mode .phone small{font-size:14px}
-html.simple-mode .uli-text,html.simple-mode .sb-row-main strong{font-size:17px}
+html.simple-mode .offer-text,html.simple-mode .sb-row-main strong{font-size:17px}
 html.simple-mode .smile-nav a{font-size:12px}
 html.simple-mode .phone .pill,html.simple-mode #sheet .primary{min-height:60px;font-size:17px}
 html.simple-mode *{animation:none!important;transition:none!important}

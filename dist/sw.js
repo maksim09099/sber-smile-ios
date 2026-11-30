@@ -1,9 +1,9 @@
 /* Service Worker: прототип открывается и без сети (например, на защите с плохим Wi-Fi).
  * Стратегия «сначала сеть»: онлайн всегда свежие файлы, офлайн — последняя сохранённая версия.
- * ИИ-прокси /api не кэшируется: без сети Ули отвечает шаблонами. */
-const CACHE = 'smilepay-v1';
+ * Запросы к /api не кэшируются. */
+const CACHE = 'smilepay-v2';
 const CORE = ['./', 'index.html', 'style.css', 'smile.css', 'bank.css', 'leaflet.css', 'leaflet.js', 'streets.js',
-  'pose-engine.js', 'face-login.js', 'registration.js', 'offers.js', 'features.js', 'uli-ai.js', 'screens.js', 'bank.js', 'app.js',
+  'pose-engine.js', 'face-login.js', 'registration.js', 'offers.js', 'features.js', 'screens.js', 'bank.js', 'app.js',
   'inter.woff', 'rubik.woff', 'biometric-face.webp', 'iney.webp', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', event => {

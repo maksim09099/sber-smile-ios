@@ -13,7 +13,6 @@
     "ios:verify": "node scripts/verify-ios.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
     "@capacitor/core": "8.6.3",
     "@capacitor/ios": "8.6.3"
   },

@@ -72,8 +72,7 @@
     draft = null,
     payDraft = null,
     game = null,
-    lastFocus = null,
-    pauseInFlight = false;
+    lastFocus = null;
   // dayOffset двигает «сегодня» в режиме эксперта, чтобы на защите показать стрик и паузу.
   const today = () => calendarDay() + (state.dayOffset || 0);
   const nowTs = () => Date.now() + (state.dayOffset || 0) * DAY;
@@ -155,7 +154,6 @@
     if(liveMap){liveMap.remove();liveMap=null}
     const page=currentPage();
     document.documentElement.classList.toggle('simple-mode',!!state.simpleMode);
-    document.documentElement.classList.toggle('uli-off',!!state.uliHidden);
     const mini=isMini(page);
     const intro=page==='welcome'||page==='setup';
     const navigation=intro?'':`<nav class="smile-nav" aria-label="${mini?'Разделы Сбер Улыбки':'Разделы СберБанк Онлайн'}">${navHTML(page)}</nav>`;
@@ -233,7 +231,7 @@
   /* ---------- Оплата: эмулятор терминала → антифрод → геймификация ---------- */
   const kindFor = category => ({coffee:'coffee', groceries:'shop', food:'food'})[category] || category;
   const bonusLabel = () => ({savings:'на накопительный счёт', charity:'в благотворительный фонд'})[state.bonusTarget] || 'в игре';
-  const scanAnim = text => `<div class="scan-anim" role="status">${state.uliHidden?'':screens.sticker('lime')}<span class="ring" aria-hidden="true"></span><p>${text}</p></div>`;
+  const scanAnim = text => `<div class="scan-anim" role="status">${screens.sticker('lime')}<span class="ring" aria-hidden="true"></span><p>${text}</p></div>`;
   function afterScan(text, done) {
     show('Оплата улыбкой', scanAnim(text));
     setTimeout(done, reducedMotion() ? 150 : 1100);
@@ -276,8 +274,6 @@
     state.events.push(event);
     const completedGoal = !wasDone && goalDone();
     if (completedGoal) state.earnedGoal = true;
-    const line = window.uliAI.templates.payment(event);
-    state.uliMsg = {text: line, emotion: event.counted === 'full' ? 'proud' : 'calm', source: 'template', day: today()};
     persist();
     render();
     return {event, gain: screens.balance() - before, completedGoal, first: first && event.counted === 'full' && member === 'me'};
@@ -287,9 +283,9 @@
     const visited = new Set(state.events.filter(e => e.day === event.day && !e.refunded && e.counted === 'full' && (e.member || 'me') === 'me').map(e => e.placeKey)).size;
     const who = (state.family || []).find(m => m.id === event.member)?.name;
     const head = event.counted === 'none' ? 'Оплата прошла' : first ? 'Первая улыбка!' : 'Так держать!';
-    show(title || head, `<div class="receipt reward-arrival">${state.uliHidden?'':screens.sticker(event.counted === 'none' ? 'frost' : 'lime')}<div><div class="reward-txt">${gain ? `+${gain} ₽ ${bonusLabel()}` : `−${screens.fmt(event.amount)} ₽`}</div><strong>${escapeHTML(event.partner)}</strong><p class="sub">${who ? escapeHTML(who) + ' · ' : ''}${dateText(event.day)}</p></div></div>
+    show(title || head, `<div class="receipt reward-arrival">${screens.sticker(event.counted === 'none' ? 'frost' : 'lime')}<div><div class="reward-txt">${gain ? `+${gain} ₽ ${bonusLabel()}` : `−${screens.fmt(event.amount)} ₽`}</div><strong>${escapeHTML(event.partner)}</strong><p class="sub">${who ? escapeHTML(who) + ' · ' : ''}${dateText(event.day)}</p></div></div>
       <p class="verdict-line"><i class="verdict ${event.counted}">${bank.verdictLabel[event.counted]}</i> ${escapeHTML(event.reason)}</p>
-      ${bank.uliBubble(state.uliMsg.text)}${completedGoal ? '<p>Личная цель недели выполнена.</p>' : ''}
+      ${completedGoal ? '<p>Личная цель недели выполнена.</p>' : ''}
       <div class="progress-title"><span>Места сегодня</span><strong>${Math.min(visited,3)} / 3</strong></div><progress value="${Math.min(visited,3)}" max="3"></progress>
       <p class="small-note">Семейный стрик: ${fam} дн.</p>${btn('close','Готово','primary block')}`);
   }
@@ -303,44 +299,18 @@
     afterScan('Терминал узнаёт тебя…', () => paymentResult(recordPayment({partner, amount, member})));
   }
 
-  /* ---------- Ули: контекст для ИИ, итог недели, пауза, вопросы ---------- */
-  function aiContext(trigger, extra = {}) {
-    const b = features.budget(state.events, today());
-    let top = b.byCategory.map(([c]) => c);
-    if (!top.length) {
-      const all = {};
-      for (const e of state.events) if (e.ts && !e.refunded) all[e.category] = (all[e.category] || 0) + 1;
-      top = Object.entries(all).sort((x, y) => y[1] - x[1]).map(([c]) => c);
-    }
-    if (trigger === 'pause') top = top.filter(c => c !== 'utilities');  // повод вернуться — покупка, а не квитанция
-    return {trigger, ageGroup: state.ageGroup || null, simpleMode: !!state.simpleMode, level: screens.levelName(), streak: screens.streak(),
-      familyStreak: features.familyStreak(state.events, today()), daysSinceSmile: features.daysSinceSmile(state.events, today()),
-      count: b.count, secondsSaved: b.secondsSaved, topCategories: top, topLabel: catalog.categories[top[0]], ...extra};
-  }
-  const sourceNote = r => `<p class="small-note">${r.source === 'llm' ? 'Ответ сгенерирован Claude через ИИ-прокси.' : 'ИИ-прокси недоступен — Ули ответил шаблоном.'}</p>`;
-  async function uliSheet(title, context) {
-    show(title, `<div class="uli-loading">${state.uliHidden?'':screens.sticker('lime')}<p>Ули думает…</p></div>`);
-    const result = await window.uliAI.ask(context);
-    state.uliMsg = {text: result.message, emotion: result.emotion, source: result.source, day: today()};
-    persist();
-    if (!modal.open || !$('.uli-loading')) { render(); return; }
-    show(title, bank.uliBubble(result.message) + bank.offerCard(result.offer, result.source) + sourceNote(result) + btn('close', 'Спасибо, Ули', 'primary block'));
-    render();
-  }
-  // Пауза 3+ дня: вместо игры — персональный повод вернуться (один запрос в день).
-  async function maybePauseOffer() {
+  /* ---------- Персональный оффер после паузы ---------- */
+  // Пауза 3+ дня: вместо игры — оффер по категории, где клиент чаще всего платил улыбкой.
+  function maybePauseOffer() {
     const gap = features.daysSinceSmile(state.events, today());
-    if (pauseInFlight || gap == null || gap < 3 || state.pauseOffer?.day === today()) return;
-    pauseInFlight = true;
-    const result = await window.uliAI.ask(aiContext('pause'));
-    pauseInFlight = false;
-    state.pauseOffer = {day: today(), message: result.message, offerId: result.offer?.id || null, source: result.source};
+    if (gap == null || gap < 3 || state.pauseOffer?.day === today()) return;
+    const counts = {};
+    for (const e of state.events) if (e.ts && !e.refunded && e.category !== 'utilities') counts[e.category] = (counts[e.category] || 0) + 1;
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const offer = catalog.offers.find(o => o.category === top) || catalog.offers.find(o => o.id === 'charity_round');
+    state.pauseOffer = {day: today(), offerId: offer.id, message: `Вы ${gap} дн. не платили улыбкой. ${catalog.categories[top] ? `В категории «${catalog.categories[top]}» для вас есть предложение.` : 'Для вас есть предложение.'}`};
     persist();
     if (!modal.open) render();
-  }
-  function askSheet() {
-    const presets = ['Это безопасно?', 'Что если терминал меня не узнает?', 'Где можно платить улыбкой?'];
-    show('Спросить Ули', `<form id="ask-uli"><label class="form-label" for="question">Твой вопрос</label><input id="question" name="question" maxlength="300" required autocomplete="off" placeholder="Например, а если я в очках?"><div class="tabs-strip">${presets.map(q => `<button type="button" class="chip-btn" data-action="askpreset" data-id="${escapeHTML(q)}">${q}</button>`).join('')}</div><button class="primary block">Спросить</button></form>`);
   }
 
   /* ---------- Семья и бюджет ---------- */
@@ -362,7 +332,7 @@
     show('Умный бюджет', `<div class="budget-top"><div><b>${Math.round(b.secondsSaved / 60)} мин</b><small>сэкономлено у касс</small></div><div><b>${b.phoneFree}</b><small>раз без телефона и карты</small></div></div>
       ${b.byCategory.length ? `<div class="budget-bars">${b.byCategory.map(([c, v]) => `<div><span>${catalog.categories[c] || c}</span><i style="width:${Math.round(v * 100 / max)}%"></i><b>${screens.fmt(v)} ₽</b></div>`).join('')}</div>` : '<p class="muted">За последние 7 дней оплат улыбкой не было.</p>'}
       ${delta !== null ? `<p>По сравнению с прошлой неделей траты улыбкой ${delta >= 0 ? 'выросли' : 'снизились'} на ${Math.abs(delta)}%.</p>` : ''}
-      <p class="small-note">Время считаем как ~18 секунд на оплату: не нужно доставать телефон или карту.</p>${btn('weekly', 'Итог недели от Ули', 'primary block')}`);
+      <p class="small-note">Время считаем как ~18 секунд на оплату: не нужно доставать телефон или карту.</p>${btn('close', 'Понятно', 'primary block')}`);
   }
 
   /* ---------- Вход по улыбке, платежи ЖКХ ---------- */
@@ -463,12 +433,6 @@
       const name = form.elements.nickname.value.trim();
       if (name) state.nickname = name;
       finishLogin('pin');
-      return;
-    }
-    if (form.id === 'ask-uli') {
-      e.preventDefault();
-      const question = form.elements.question.value.trim();
-      if (question) uliSheet('Ули отвечает', aiContext('question', {question}));
       return;
     }
     if (form.id === 'family-add') {
@@ -807,11 +771,11 @@
       case 'cardchoice':
         state.preferredCard=id;persist();close();render();break;
       case 'points':
-        show('Игровой счёт',`<p class="big-number">${screens.balance()} ₽</p><p>Первая отметка — 300 ₽. Каждый следующий отмеченный день — 10 ₽, с уровня «Алмаз» — 20 ₽. Три разных места за день дают ещё 50 ₽, совместная цель с другом — по 100 ₽ каждому.</p><p class="small-note">Уровни Ули: Льдинка → Снежинка → Иней → Айсберг → Алмаз. Новый уровень открывается каждые три отмеченных дня. Все суммы в MVP условные.</p>`+btn('close','Готово','primary block'));break;
+        show('Игровой счёт',`<p class="big-number">${screens.balance()} ₽</p><p>Первая отметка — 300 ₽. Каждый следующий отмеченный день — 10 ₽, с уровня «Алмаз» — 20 ₽. Три разных места за день дают ещё 50 ₽, совместная цель с другом — по 100 ₽ каждому.</p><p class="small-note">Уровни: Льдинка → Снежинка → Иней → Айсберг → Алмаз. Новый уровень открывается каждые три отмеченных дня. Все суммы в MVP условные.</p>`+btn('close','Готово','primary block'));break;
       case 'updates':
         show('Уведомления',state.events.length?`<p>Последняя отметка — ${dateText(state.events[state.events.length-1].day)}. Новые достижения появляются в разделе «Награды».</p>`:'<p>Пока тихо. После первой отметки откроется достижение «Первая улыбка».</p>');break;
       case 'questinfo':
-        show('Улыбнись в 3 разных местах','<p>Отметь сегодня три разных места, где платил улыбкой. За третье место Ули добавит 50 ₽ на игровой счёт. Завтра начнётся новый челлендж.</p>'+btn('markSheet','Отметить место','primary block'));break;
+        show('Улыбнись в 3 разных местах','<p>Отметь сегодня три разных места, где платил улыбкой. За третье место добавим 50 ₽ на игровой счёт. Завтра начнётся новый челлендж.</p>'+btn('markSheet','Отметить место','primary block'));break;
       case 'payinfo':
         show('Оплата улыбкой', '<p>На кассе выбери оплату улыбкой и посмотри в камеру терминала. После покупки можешь сохранить личную отметку.</p>'+btn('markSheet','Отметить покупку','primary block')+btn('map','Открыть карту','secondary block'));break;
       case 'rankinginfo':
@@ -840,17 +804,12 @@
         state.family = [{id: randomID(), name: 'Мама', relation: 'Родитель', sameCard: false}, {id: randomID(), name: 'Тимур', relation: 'Ребёнок', sameCard: true}];
         persist(); render(); familySheet(); break;
       case 'budget': budgetSheet(); break;
-      case 'weekly': uliSheet('Итог недели', aiContext('weekly')); break;
-      case 'askuli': askSheet(); break;
-      case 'askpreset': uliSheet('Ули отвечает', aiContext('question', {question: id})); break;
       case 'togglesimple':
         state.simpleMode = !state.simpleMode; persist(); render(); notify(state.simpleMode ? 'Простой режим включён' : 'Простой режим выключен'); break;
-      case 'toggleuli':
-        state.uliHidden = !state.uliHidden; persist(); render(); break;
       case 'toggleexpert':
         state.expert = !state.expert; persist(); render(); notify(state.expert ? 'Режим эксперта: кнопка внизу экрана' : 'Режим эксперта выключен'); break;
       case 'agegroup':
-        show('Возраст', `<p class="muted">В продукте возраст приходит из профиля банка. Ули подстроит тон подсказок, с 45 лет включим простой режим.</p><div class="tabs-strip">${[['18-29','до 30'],['30-44','30–44'],['45-59','45–59'],['60+','60 и старше']].map(([a, label]) => btn('setage', label, 'chip-btn' + (state.ageGroup === a ? ' chosen' : ''), `data-id="${a}"`)).join('')}</div>`);
+        show('Возраст', `<p class="muted">В продукте возраст приходит из профиля банка. С 45 лет включим простой режим.</p><div class="tabs-strip">${[['18-29','до 30'],['30-44','30–44'],['45-59','45–59'],['60+','60 и старше']].map(([a, label]) => btn('setage', label, 'chip-btn' + (state.ageGroup === a ? ' chosen' : ''), `data-id="${a}"`)).join('')}</div>`);
         break;
       case 'setage':
         state.ageGroup = id;

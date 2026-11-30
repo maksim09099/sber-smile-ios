@@ -8,16 +8,10 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
   const firstName = () => state().nickname || 'Алина';
   const dayWord = n => n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней';
 
-  /* Реплика Ули в шторках: как строка приветствия в макете — стикер слева, текст справа. */
-  function uliBubble(text, extra = '') {
-    if (state().uliHidden) return `<p class="uli-line plain">${escapeHTML(text)}${extra}</p>`;
-    return `<div class="uli-line">${sticker('green')}<p>${escapeHTML(text)}${extra}</p></div>`;
-  }
-
   function offerCard(offer, source) {
     if (!offer) return '';
     const kind = offer.kind === 'social' ? 'Вместе' : offer.kind === 'partner' ? 'Партнёр' : 'Сервис';
-    return `<div class="offer-card"><span class="black-chip">${kind}</span><strong>${escapeHTML(offer.title)}</strong><small>${escapeHTML(offer.terms)}</small>${source === 'llm' ? '<em class="ai-tag">подобрал Ули</em>' : ''}</div>`;
+    return `<div class="offer-card"><span class="black-chip">${kind}</span><strong>${escapeHTML(offer.title)}</strong><small>${escapeHTML(offer.terms)}</small></div>`;
   }
 
   /* ---------- Банк ---------- */
@@ -38,7 +32,7 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
           <div class="sb-side">
             ${btn('qrinfo', icon('qr'), 'sb-square', 'aria-label="Оплата по QR"')}
             ${btn('privacy', icon('shield'), 'sb-square', 'aria-label="Безопасность"')}
-            ${btn('gosmile', `<span class="sb-smile-face">${s.uliHidden ? icon('smile') : sticker('lime')}</span>`, 'sb-square sb-smile', 'aria-label="Сбер Улыбка — оплата улыбкой"')}
+            ${btn('gosmile', `<span class="sb-smile-face">${sticker('lime')}</span>`, 'sb-square sb-smile', 'aria-label="Сбер Улыбка — оплата улыбкой"')}
           </div>
           <div class="sb-cards">
             <div class="sb-card"><span class="sb-card-icon card">${icon('card')}</span><small>4512</small><strong>48 320 ₽</strong><small>Счёт •• 2776</small></div>
@@ -47,7 +41,7 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
           </div>
         </div>
       </div>
-      ${btn('gosmile', `<span class="sb-banner-text"><strong>${pause ? 'Давно не платили улыбкой' : st ? 'Не прерывайте стрик улыбок' : 'Платите улыбкой'}</strong><small>${pause ? 'Ули подобрал повод вернуться' : st ? `Уровень «${levelName()}» · семья ${features.familyStreak(s.events, today())} дн. подряд` : 'Без карты и телефона — подключение за 30 секунд'}</small></span>${s.uliHidden ? '' : sticker('lime')}`, 'sb-banner')}
+      ${btn('gosmile', `<span class="sb-banner-text"><strong>${pause ? 'Давно не платили улыбкой' : st ? 'Не прерывайте стрик улыбок' : 'Платите улыбкой'}</strong><small>${pause ? 'Для вас персональное предложение' : st ? `Уровень «${levelName()}» · семья ${features.familyStreak(s.events, today())} дн. подряд` : 'Без карты и телефона — подключение за 30 секунд'}</small></span>${sticker('lime')}`, 'sb-banner')}
       ${s.simpleMode ? '' : `<div class="sb-block"><div class="sb-head"><h2>Переводы на Сбер</h2><span>Все</span></div><div class="sb-people"><span class="sb-person new"><i>${icon('arrow')}</i><small>Новый перевод</small></span>${people.map(p => `<span class="sb-person"><i>${escapeHTML(p.slice(0, 1))}</i><small>${escapeHTML(p)}</small></span>`).join('')}</div></div>`}
       <div class="sb-block"><div class="sb-head"><h2>Расходы в ноябре</h2><a href="#history">Все</a></div><div class="sb-tiles">
         <a href="#history" class="sb-tile"><span class="sb-tile-icon green">${icon('smile')}</span><strong>${smileCount}</strong><small>оплат улыбкой</small></a>
@@ -106,18 +100,12 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
     const s = state(), b = features.budget(s.events, today());
     const fam = features.familyStreak(s.events, today());
     const pause = s.pauseOffer?.day === today() && features.daysSinceSmile(s.events, today()) >= 3 ? s.pauseOffer : null;
-    const said = s.uliMsg?.day === today() ? s.uliMsg : null;
-    const line = pause ? pause.message : said?.text || (s.events.some(e => e.ts) ? 'Загляну в итоги недели и подскажу, где ещё можно платить улыбкой.' : 'Заплати улыбкой один раз — и я посчитаю, сколько времени это экономит.');
     const paidToday = id => s.events.some(e => e.ts && !e.refunded && e.day === today() && (e.member || 'me') === id && e.counted !== 'none');
     const fm = members();
     const cols = Math.min(fm.length + ((s.family || []).length ? 0 : 1), 5);
     const offer = pause ? catalog.offers.find(o => o.id === pause.offerId) : null;
     return `<section class="daily extras">
-      <div class="rhythm-panel uli-card">
-        <div class="rhythm-head"><strong>${s.uliHidden ? '' : sticker('green')}Ули</strong>${pause ? '<span>Давно не виделись</span>' : (said?.source === 'llm' || pause?.source === 'llm') ? '<span class="lime">ИИ</span>' : ''}</div>
-        <p class="uli-text">${escapeHTML(line)}</p>${offer ? `<p class="uli-offer"><b>${escapeHTML(offer.title)}.</b> ${escapeHTML(offer.terms)}</p>` : ''}
-        <div class="uli-actions">${btn('weekly', 'Итог недели', 'chip-btn')}${btn('askuli', 'Спросить Ули', 'chip-btn')}</div>
-      </div>
+      ${offer ? `<div class="rhythm-panel offer-panel"><div class="rhythm-head"><strong>${icon('spark')} Персональное предложение</strong><span>Давно не виделись</span></div><p class="offer-text">${escapeHTML(pause.message)}</p><p class="offer-terms"><b>${escapeHTML(offer.title)}.</b> ${escapeHTML(offer.terms)}</p></div>` : ''}
       ${btn('family', `<span class="rhythm-head"><strong>${icon('people')} Семейный стрик</strong><span>${fam} ${dayWord(fam)} вместе</span></span><span class="rhythm-week family" style="grid-template-columns:repeat(${cols},1fr)">${fm.map(m => `<span class="${paidToday(m.id) ? 'marked' : ''} ${m.id === 'me' ? 'now-me' : ''}">${escapeHTML(m.name)}<b>${paidToday(m.id) ? '✓' : '·'}</b></span>`).join('')}${(s.family || []).length ? '' : '<span class="add">Семья<b>+</b></span>'}</span>`, 'rhythm-panel family-card')}
       ${btn('budget', `<span class="rhythm-head"><strong>${icon('clock')} Умный бюджет</strong><span class="lime">7 дней</span></span><span class="budget-stats"><span><b>${b.count}</b>оплат улыбкой</span><span><b>${Math.max(0, Math.round(b.secondsSaved / 60))} мин</b>у касс сэкономлено</span><span><b>${fmt(b.total)} ₽</b>без карты и телефона</span></span>`, 'rhythm-panel budget-card')}
     </section>`;
@@ -136,5 +124,5 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
       <button class="primary block">${icon('scan')} Оплатить улыбкой</button></form>`;
   }
 
-  return { sber, savings, payments: paymentsPage, history: historyPage, homeExtras, terminalSheet, offerCard, uliBubble, gosList, verdictLabel };
+  return { sber, savings, payments: paymentsPage, history: historyPage, homeExtras, terminalSheet, offerCard, gosList, verdictLabel };
 };
