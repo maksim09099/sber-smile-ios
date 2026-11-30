@@ -1,0 +1,259 @@
+/* Сбер Улыбка — оформление строго по макетам Figma «POLAR X трек 1 (сбер)», iOS 01–06.
+ * Шрифт Onest (400/500/700), цвета — стили макета Brand color/*, сетка 375 pt, отступы 16–20 pt. */
+@font-face{font-family:Onest;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/onest-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Onest;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/onest-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Onest;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/onest-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Onest;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/onest-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Onest;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/onest-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Onest;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/onest-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{--fx-font:Onest,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--fx-grey:#8F9BB3;--fx-line:#EDF1F7}
+html.fx-mode,html.fx-mode body{background:#fff}
+html.fx-mode main{padding:0;min-height:0;max-width:none}
+
+/* ---------- Каркас мини-приложения ---------- */
+.fx-app{--fx-top:max(env(safe-area-inset-top),20px);position:relative;display:flex;width:100%;flex-direction:column;height:100dvh;background:#fff;color:#000;font:400 14px/20px var(--fx-font);-webkit-font-smoothing:antialiased;overflow:hidden;isolation:isolate}
+.fx-app *,#sheet .fx-row,#sheet .fx-row *{box-sizing:border-box}
+.fx-app h1,.fx-app h2,.fx-app h3,.fx-app p{margin:0;font-family:var(--fx-font);letter-spacing:0}
+:where(.fx-app) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:where(.fx-app) a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.fx-scroll{flex:1;min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.fx-scroll::-webkit-scrollbar{display:none}
+.fx-scroll.view-enter>*{animation:fx-in .22s ease-out}
+.fx-screen{flex:1 0 auto;display:flex;flex-direction:column}
+.fx-ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.fx-app :focus-visible,#sheet .fx-row:focus-visible,#sheet .fx-choice:focus-visible{outline:2px solid #000;outline-offset:2px;border-radius:12px}
+
+/* ---------- Цветная шапка экрана (Главная, Награды, Задания, Улыбка) ---------- */
+.fx-hero{--hero:#21A138;flex:none;display:flex;flex-direction:column;align-items:center;background:var(--hero);padding:calc(var(--fx-top) + 52px) 16px 40px}
+.fx-hero.green{--hero:#21A138}.fx-hero.greeny{--hero:#BEFF6C}.fx-hero.violet{--hero:#AF96FB}
+.fx-hero.blue{--hero:#49DBC8}.fx-hero.magenta{--hero:#FD9FDD}.fx-hero.yellow{--hero:#FFF172}
+.fx-xp{display:flex;align-items:flex-start;justify-content:center}
+.fx-xp strong{font:700 48px/64px var(--fx-font)}
+.fx-xp sup{display:block;font:500 20px/28px var(--fx-font);margin:10px 0 0 2px;top:0}
+.fx-big{display:flex;align-items:baseline;justify-content:center;gap:6px}
+.fx-big strong{font:700 48px/64px var(--fx-font)}
+.fx-big span{font:500 20px/28px var(--fx-font)}
+.fx-fabs{display:flex;justify-content:center;gap:33px;margin-top:40px}
+.fx-fab{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:64px;font:400 12px/16px var(--fx-font)!important;color:#000}
+.fx-fab i{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#000;color:#fff;transition:transform .15s}
+.fx-fab .fx-ic{width:22px;height:22px}
+.fx-fab:active i{transform:scale(.94)}
+.fx-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:24px}
+.fx-chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding-right:10px;border-radius:18px;background:#000;color:#fff;font:500 12px/16px var(--fx-font);white-space:nowrap}
+.fx-chip b{display:grid;place-items:center;min-width:56px;height:32px;padding:0 8px;border-radius:18px;color:#000;font-weight:500}
+.fx-btn-hero{margin-top:24px}
+
+/* ---------- Белая панель с заданиями и списками ---------- */
+.fx-sheet{position:relative;flex:1 0 auto;margin-top:-24px;background:#fff;border-radius:24px 24px 0 0;padding:20px 20px calc(104px + env(safe-area-inset-bottom))}
+.fx-page-home .fx-sheet{padding-bottom:calc(178px + env(safe-area-inset-bottom))}
+.fx-sheet-head{display:flex;align-items:center;justify-content:space-between;min-height:24px}
+.fx-sheet-head h2{font:500 16px/24px var(--fx-font)}
+.fx-icon-btn{display:grid;place-items:center;width:32px;height:32px;margin:-4px -6px -4px 0;color:var(--fx-grey)}
+.fx-icon-btn .fx-ic{width:22px;height:22px}
+.fx-day{margin:16px 0 4px;font:400 14px/20px var(--fx-font);color:var(--fx-grey)}
+.fx-note{margin:4px 0 10px;font:400 13px/18px var(--fx-font);color:var(--fx-grey)}
+.fx-empty{margin:16px 0;color:var(--fx-grey);font:400 14px/20px var(--fx-font)}
+
+/* Строка списка: круглая иконка 40 pt, заголовок 14/20, подпись 12/16 серым, сумма справа */
+.fx-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;background:none;border:0;color:#000;text-align:left;font-family:var(--fx-font);cursor:pointer}
+div.fx-row{cursor:default}
+.fx-ava{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;color:#fff;font-style:normal}
+.fx-ava .fx-ic{width:20px;height:20px}
+.fx-ava.blue{background:#49DBC8}.fx-ava.warning{background:#FFC94D}.fx-ava.violet{background:#AF96FB}
+.fx-ava.orange{background:#FC7339}.fx-ava.magenta{background:#FD9FDD}.fx-ava.green{background:#21A138}
+.fx-ava.info{background:#42AAFF}.fx-ava.greeny,.fx-chip b.greeny{background:#BEFF6C;color:#000}
+.fx-ava.yellow{background:#FFF172;color:#000}.fx-ava.error{background:#FFF2F2;color:#FF3D71}
+.fx-ava.grey,.fx-ava.locked{background:#EDF1F7;color:var(--fx-grey)}
+.fx-chip b.blue{background:#49DBC8}.fx-chip b.violet{background:#AF96FB}
+.fx-initial{font:700 16px/1 var(--fx-font);color:#000}
+.fx-row-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.fx-row-main strong{overflow:hidden;font:400 14px/20px var(--fx-font);white-space:nowrap;text-overflow:ellipsis}
+.fx-row-main small{overflow:hidden;font:400 12px/16px var(--fx-font);color:var(--fx-grey);white-space:nowrap;text-overflow:ellipsis}
+.fx-row-val{display:inline-flex;align-items:center;gap:3px;font:400 14px/20px var(--fx-font);white-space:nowrap}
+.fx-row.done .fx-row-val{color:#21A138}
+.fx-done{width:16px;height:16px;stroke-width:2.2}
+.fx-chev{width:20px;height:20px;color:#000}
+.fx-row.accent{margin:4px -12px;padding:8px 12px;width:calc(100% + 24px);border-radius:16px;background:#FFF5EF}
+.fx-row.me{margin:0 -12px;padding:8px 12px;width:calc(100% + 24px);border-radius:16px;background:#F4F0FF}
+.fx-row.danger strong{color:#FF3D71}
+
+/* Кнопка «Я оплатил улыбкой» над нижним меню */
+.fx-cta{position:absolute;z-index:3;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(343px,calc(100% - 32px));height:54px;border-radius:100px;background:#0D0F12!important;color:#D1FF40!important;font:700 17px/1 var(--fx-font)!important;box-shadow:0 12px 28px rgba(13,15,18,.24);transition:transform .15s}
+.fx-cta:active{transform:translateX(-50%) scale(.98)}
+
+/* Нижнее меню: Главная, Задания, Улыбка, Бейджи, Ещё */
+.fx-tabbar{position:absolute;z-index:3;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);padding:8px 4px calc(6px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--fx-line)}
+.fx-tabbar a{display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 0;color:var(--fx-grey);font:400 12px/16px var(--fx-font)}
+.fx-tabbar a.active{color:#000}
+.fx-tabbar a.active .fx-ic:has(.i) .o{fill:#000}
+.fx-tabbar a.active .fx-ic .i{stroke:#fff}
+.fx-tabbar a.active .fx-ic:not(:has(.i)){stroke-width:2}
+
+/* Кнопки макета: чёрная 48 pt со скруглением 24, светлая — с обводкой */
+.fx-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;padding:14px 24px;border:0;border-radius:24px;background:#000;color:#fff!important;font:500 16px/20px var(--fx-font)!important;text-align:center;cursor:pointer;transition:transform .15s,opacity .15s}
+.fx-btn:active:not(:disabled){transform:scale(.98)}
+.fx-btn:disabled{background:var(--fx-grey);cursor:default}
+.fx-btn .fx-ic{width:20px;height:20px}
+.fx-btn-light{background:#fff;color:#000!important;box-shadow:inset 0 0 0 1px #E4E9F2}
+.fx-btn-hero{width:auto;min-width:260px;padding:14px 40px}
+.fx-btn-hero:disabled{background:#000;opacity:.5}
+.fx-btn-wide{margin-top:12px}
+
+/* ---------- 01 Вход ---------- */
+.fx-welcome{position:relative;flex:1 0 auto;display:flex;flex-direction:column;align-items:center;padding-top:calc(var(--fx-top) + 48px);background:#AF96FB}
+.fx-skip{position:absolute;top:calc(var(--fx-top) + 17px);right:20px;padding:6px 0;color:#fff!important;font:500 16px/20px var(--fx-font)!important}
+.fx-hero-art{flex:none;width:154px;height:154px;margin:auto;padding:0 0 24px;box-sizing:content-box;object-fit:contain;animation:fx-float 5s ease-in-out infinite}
+.fx-modal{display:flex;flex-direction:column;align-items:center;width:100%;min-height:346px;margin-top:0;padding:40px 20px calc(20px + max(env(safe-area-inset-bottom),12px));background:#fff;border-radius:40px 40px 0 0}
+.fx-modal h1{font:700 34px/40px var(--fx-font);text-align:center}
+.fx-lang{display:inline-flex;align-items:center;gap:8px;margin:auto 0 20px;padding:8px;font:400 14px/20px var(--fx-font)!important}
+.fx-lang .fx-ic{width:18px;height:18px}
+.fx-flag{flex:none;width:20px;height:20px;border-radius:50%;background:linear-gradient(#fff 0 33.3%,#1C57D6 33.3% 66.6%,#E5332A 66.6%);box-shadow:inset 0 0 0 1px #E4E9F2}
+.fx-stack{display:grid;gap:12px;width:100%}
+
+/* ---------- 02 Вход по номеру ---------- */
+.fx-phone{flex:1 0 auto;display:flex;flex-direction:column;background:#FFF172}
+.fx-phone-head{display:flex;flex-direction:column;gap:6px;padding:calc(var(--fx-top) + 14px) 20px 36px}
+.fx-back{display:grid;place-items:center;width:32px;height:32px;margin-left:-6px}
+.fx-phone-head h1{font:700 20px/28px var(--fx-font)}
+.fx-phone-sheet{flex:1;display:flex;flex-direction:column;align-items:center;padding:28px 20px 16px;background:#fff;border-radius:24px 24px 0 0}
+.fx-country{display:inline-flex;align-items:center;gap:6px;padding:6px}
+.fx-country .fx-flag{width:24px;height:24px}
+.fx-country .fx-ic{width:18px;height:18px}
+.fx-number{display:flex;align-items:center;margin-top:24px;min-height:40px;font:500 34px/40px var(--fx-font)!important;white-space:pre}
+.fx-caret{display:inline-block;width:2px;height:32px;margin-left:2px;background:#21A138;animation:fx-blink 1s steps(1) infinite}
+.fx-hint{margin-top:8px;font:400 12px/16px var(--fx-font);color:var(--fx-grey)}
+.fx-phone-sheet .fx-btn{margin-top:auto}
+.fx-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px 6px;padding:6px 6px calc(8px + max(env(safe-area-inset-bottom),18px));background:#D1D3D9}
+.fx-key{display:flex;flex-direction:column;align-items:center;justify-content:center;height:46px;border-radius:5px;background:#fff!important;box-shadow:0 1px 0 #898A8D;color:#000;font:400 25px/28px var(--fx-font)!important}
+.fx-key small{font:600 10px/12px var(--fx-font);letter-spacing:2px}
+.fx-key:active{background:#BCC0C8!important}
+.fx-key-del{background:transparent!important;box-shadow:none}
+
+/* ---------- 06 Профиль ---------- */
+.fx-hero-short{height:calc(var(--fx-top) + 127px);padding:0}
+.fx-profile-sheet{margin-top:-20px;padding-top:0;border-radius:20px 20px 0 0}
+.fx-avatar{position:relative;display:grid;place-items:center;width:104px;height:104px;margin:-52px auto 0;border:2px solid #fff;border-radius:50%;background:#AF96FB;font:700 40px/1 var(--fx-font)}
+.fx-avatar i{position:absolute;right:4px;bottom:6px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.16)}
+.fx-avatar .fx-ic{width:14px;height:14px}
+.fx-profile-name{margin:12px 0 16px;font:500 20px/28px var(--fx-font)!important;text-align:center}
+.fx-profile-sheet .fx-row{min-height:64px}
+.fx-profile-sheet .fx-row-main strong{font:500 16px/24px var(--fx-font)}
+
+/* ---------- Улыбка: виртуальная карта и карта мест ---------- */
+.fx-hero.blue{padding-top:calc(var(--fx-top) + 24px);padding-bottom:44px}
+.fx-vcard{position:relative;display:flex;flex-direction:column;justify-content:space-between;width:min(343px,100%);height:200px;padding:20px;border-radius:24px;background:#0D0F12;color:#fff;overflow:hidden;box-shadow:0 18px 40px rgba(13,15,18,.25)}
+.fx-vcard::after{content:'';position:absolute;right:-50px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(190,255,108,.35),transparent 70%)}
+.fx-vcard-top{display:flex;align-items:center;justify-content:space-between}
+.fx-vcard-top strong{font:700 22px/28px var(--fx-font);color:#D1FF40}
+.fx-vcard-top span{padding:6px 10px;border-radius:18px;background:#BEFF6C;color:#000;font:500 12px/16px var(--fx-font)}
+.fx-vcard-face{width:44px;height:44px;color:#D1FF40}
+.fx-vcard-bottom{display:flex;flex-direction:column}
+.fx-vcard-bottom span{font:500 20px/28px var(--fx-font);letter-spacing:2px}
+.fx-vcard-bottom small{font:400 12px/16px var(--fx-font);color:var(--fx-grey)}
+.fx-hero.blue .fx-fabs{margin-top:24px}
+.fx-map{position:relative;z-index:0;height:220px;margin:6px 0 8px;border-radius:16px;overflow:hidden;background:#EDF1F7}
+.fx-map .leaflet-control-attribution{font-size:9px}
+
+/* ---------- Рейтинг ---------- */
+.fx-segment{display:flex;gap:2px;margin-top:20px;padding:4px;border-radius:20px;background:#000}
+.fx-segment button{padding:6px 12px;border-radius:16px;color:#fff;font:500 12px/16px var(--fx-font)!important}
+.fx-segment button.on{background:#fff;color:#000}
+
+/* ---------- Бейджи ---------- */
+.fx-badges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;margin-top:8px}
+.fx-badge{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.fx-badge .fx-ava{width:56px;height:56px}
+.fx-badge .fx-ava .fx-ic{width:24px;height:24px}
+.fx-badge span{font:500 12px/16px var(--fx-font)}
+.fx-badge small{font:400 11px/14px var(--fx-font);color:var(--fx-grey)}
+
+/* ---------- 05 Успех оплаты и анимация терминала ---------- */
+.fx-asterisk{width:150px;height:150px}
+.fx-asterisk.pop{animation:fx-pop .6s cubic-bezier(.2,1.4,.4,1) both}
+.fx-asterisk.spin{width:96px;height:96px;animation:fx-spin 1.4s linear infinite}
+.fx-asterisk.small{width:88px;height:88px}
+.fx-success-view{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;padding:32px 16px calc(32px + env(safe-area-inset-bottom));background:#fff;color:#000;font-family:var(--fx-font);text-align:center}
+.fx-success-view h2{margin:48px 0 0!important;font:500 34px/40px var(--fx-font)!important;letter-spacing:0!important}
+.fx-success-view p{max-width:311px;margin:24px 0 0;font:400 20px/28px var(--fx-font)!important}
+.fx-success-view .fx-btn{max-width:343px;margin-top:56px}
+.fx-scan{display:grid;justify-items:center;gap:20px;padding:12px 0 8px;text-align:center}
+.fx-scan p{font:500 16px/24px var(--fx-font)}
+.fx-sheet-ava{display:flex;justify-content:center;margin:4px 0 12px}
+.fx-sheet-ava .fx-ava{width:64px;height:64px}
+.fx-sheet-ava .fx-ava .fx-ic{width:28px;height:28px}
+.fx-meter{height:8px;margin:12px 0;border-radius:4px;background:var(--fx-line);overflow:hidden}
+.fx-meter i{display:block;height:100%;border-radius:4px;background:#21A138}
+.fx-levels{display:grid;gap:6px;margin:12px 0}
+.fx-levels span{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:#F7F9FC;color:var(--fx-grey);font:500 14px/20px var(--fx-font)}
+.fx-levels span.on{background:#F2FFE3;color:#000}
+.fx-levels b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;font-size:12px}
+.fx-levels small{margin-left:auto;font:400 12px/16px var(--fx-font);color:var(--fx-grey)}
+.fx-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.fx-choice{display:flex;align-items:center;gap:8px;padding:10px;border:0;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px #E4E9F2;color:#000;text-align:left;font:500 13px/16px var(--fx-font);cursor:pointer}
+.fx-choice .fx-ava{width:32px;height:32px}
+.fx-choice .fx-ava .fx-ic{width:16px;height:16px}
+.fx-choice span{flex:1;min-width:0}
+.fx-choice b{font:700 14px/16px var(--fx-font)}
+.fx-choice.on{box-shadow:inset 0 0 0 2px #000}
+
+/* ---------- Шторки в мини-приложении — в стиле макета ---------- */
+html.fx-mode #sheet:not(.registration-sheet){width:min(390px,calc(100% - 24px));padding:24px 20px;border:0;border-radius:24px;background:#fff;color:#000;font-family:var(--fx-font)}
+html.fx-mode #sheet:not(.registration-sheet) #sheet-title{margin:2px 48px 16px 0;font:700 20px/28px var(--fx-font);letter-spacing:0}
+html.fx-mode #sheet:not(.registration-sheet) .close{top:18px;right:16px;width:36px;height:36px;border:0;border-radius:50%;background:var(--fx-line);color:#000;font-size:20px}
+html.fx-mode #sheet:not(.registration-sheet) p{font-family:var(--fx-font);font-size:15px;line-height:22px}
+html.fx-mode #sheet:not(.registration-sheet) .primary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:16px;border-radius:24px;background:#000;color:#fff;font:500 16px/20px var(--fx-font)}
+html.fx-mode #sheet:not(.registration-sheet) .primary:hover{background:#1d2025}
+html.fx-mode #sheet:not(.registration-sheet) .secondary{min-height:48px;margin-top:10px;border:0;border-radius:24px;background:#fff;box-shadow:inset 0 0 0 1px #E4E9F2;color:#000;font:500 16px/20px var(--fx-font)}
+html.fx-mode #sheet:not(.registration-sheet) .fx-btn{margin-top:16px}
+html.fx-mode #sheet .big-number{margin:4px 0 8px;font:700 40px/48px var(--fx-font);letter-spacing:0}
+html.fx-mode #sheet .muted,html.fx-mode #sheet .small-note,html.fx-mode #sheet .sheet-lead{color:var(--fx-grey)}
+html.fx-mode #sheet .small-note{font-size:13px;line-height:18px}
+html.fx-mode #sheet input:not([type=radio]):not([type=checkbox]),html.fx-mode #sheet select{border:1px solid #E4E9F2;border-radius:12px;font-family:var(--fx-font)}
+html.fx-mode #sheet .chip-btn{border:0;border-radius:18px;background:var(--fx-line);color:#000;font:500 13px/16px var(--fx-font);padding:8px 14px}
+html.fx-mode #sheet .chip-btn.chosen{background:#000;color:#fff}
+html.fx-mode #sheet .menu-row{font-family:var(--fx-font)}
+html.fx-mode #sheet .fx-big{margin:4px 0 8px}
+html.fx-mode #sheet .partner{border-color:#E4E9F2;border-radius:16px;font-family:var(--fx-font)}
+html.fx-mode #sheet .partner input{accent-color:#000}
+html.fx-mode #sheet .partner:has(input:checked){border-color:#000;box-shadow:inset 0 0 0 1px #000}
+html.fx-mode #sheet .partner strong{font-weight:500}
+html.fx-mode #sheet .chip-radio{border-color:#E4E9F2;font:500 13px/16px var(--fx-font)}
+html.fx-mode #sheet .chip-radio:has(input:checked){background:#000;border-color:#000}
+html.fx-mode #sheet .form-label{color:var(--fx-grey);font:500 13px/18px var(--fx-font)}
+@media(max-width:759px){
+  html.fx-mode #sheet:not(.registration-sheet):not(.fx-success){width:100%;max-width:100%;max-height:92dvh;margin:auto 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
+}
+/* Экран «Успех оплаты» — на весь экран, как в макете */
+html #sheet.fx-success:not(.registration-sheet){inset:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:auto;padding:0;border:0;border-radius:0;background:#fff}
+html #sheet.fx-success .close{display:none}
+html #sheet.fx-success #sheet-body{height:100%}
+
+/* ---------- Простой режим: крупнее текст, без лишних анимаций ---------- */
+html.simple-mode .fx-row-main strong{font-size:16px;line-height:22px}
+html.simple-mode .fx-row-main small{font-size:14px;line-height:18px}
+html.simple-mode .fx-tabbar a{font-size:13px}
+html.simple-mode .fx-hero-art,html.simple-mode .fx-asterisk{animation:none}
+
+/* ---------- Анимации ---------- */
+@keyframes fx-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fx-blink{50%{opacity:0}}
+@keyframes fx-float{50%{transform:translateY(-8px) rotate(-2deg)}}
+@keyframes fx-pop{from{opacity:0;transform:scale(.3) rotate(-60deg)}to{opacity:1;transform:none}}
+@keyframes fx-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.fx-hero-art,.fx-asterisk,.fx-scroll.view-enter>*,.fx-caret{animation:none!important}}
+
+/* ---------- Ноутбук на защите: мини-приложение в рамке телефона ---------- */
+@media(min-width:760px){
+  html.fx-mode,html.fx-mode body{background:#E9EDF2}
+  html.fx-mode main{display:flex;align-items:center;justify-content:center;min-height:100dvh}
+  .fx-app{--fx-top:44px;width:390px;height:min(844px,calc(100dvh - 48px));margin:24px auto;border-radius:48px;box-shadow:0 0 0 10px #0D0F12,0 40px 90px rgba(16,24,40,.3)}
+  .fx-app::before{content:'9:41';position:absolute;z-index:6;top:15px;left:40px;font:600 16px/20px var(--fx-font);pointer-events:none}
+  .fx-app::after{content:'';position:absolute;z-index:6;top:11px;left:50%;width:120px;height:34px;margin-left:-60px;border-radius:20px;background:#000;pointer-events:none}
+  .fx-page-welcome::before{color:#fff}
+  .fx-tabbar{padding-bottom:22px}
+  .fx-cta{bottom:100px}
+  .fx-page-home .fx-sheet{padding-bottom:190px}
+  html #sheet.fx-success:not(.registration-sheet){width:390px;height:min(844px,calc(100dvh - 48px));border-radius:48px}
+}
+.fx-app .expert-fab{position:absolute;z-index:5;right:12px;bottom:calc(150px + env(safe-area-inset-bottom))}
