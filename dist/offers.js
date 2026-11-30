@@ -1,6 +1,6 @@
 /* Общий каталог демо-партнёров и офферов.
- * Подключается в браузере (window.smileCatalog) и в ИИ-прокси (require).
- * Условия офферов задаются только здесь: LLM выбирает offer_id, но не придумывает суммы. */
+ * Подключается в браузере (window.smileCatalog) и в тестах (require).
+ * Условия офферов задаются только здесь, в одном месте. */
 (function (root) {
   'use strict';
   const partners = [
@@ -11,6 +11,7 @@
     { id: 'ykt-pharm-02', name: 'Аптека «Здоровье»', category: 'pharmacy', lat: 62.0318, lon: 129.7402 },
     { id: 'ykt-food-05', name: 'Столовая «Обед по пути»', category: 'food', lat: 62.0336, lon: 129.7291 },
     { id: 'ykt-metro-01', name: 'Автобус · терминал в салоне', category: 'transport', lat: 62.0292, lon: 129.7351 },
+    { id: 'ykt-fuel-04', name: 'АЗС на Покровском тракте', category: 'fuel', lat: 62.0215, lon: 129.7189 },
     { id: 'msk-coffee-01', name: 'Кофейня в Москве', category: 'coffee', lat: 55.7558, lon: 37.6173 }
   ];
 
@@ -20,6 +21,8 @@
     pharmacy: 'Аптеки',
     food: 'Кафе и столовые',
     transport: 'Транспорт',
+    fuel: 'АЗС',
+    education: 'Книги и курсы',
     utilities: 'ЖКХ и налоги'
   };
 

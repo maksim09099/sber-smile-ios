@@ -56,10 +56,12 @@
   };
   // Нижнее меню повторяет СберБанк Онлайн: Smile Pay — третья вкладка, а не отдельное приложение.
   const tabs = [['sber','Главный','home'],['savings','Накопления','chart'],['smile','Улыбка','smile'],['payments','Платежи','arrow'],['history','История','clock']];
-  // Нижнее меню мини-приложения — как в макетах Figma.
-  const miniTabs = [['home','Главная','home'],['quests','Квесты','target'],['collection','Награды','star'],['ranking','Друзья','people'],['profile','Профиль','person']];
-  const smilePages = new Set(['home','quests','collection','ranking','profile']);
-  const routes = new Set([...tabs.map(t=>t[0]), ...smilePages, 'welcome','setup','bank','map','login','profile']);
+  // Сбер Улыбка — мини-приложение с нижним меню из макета Figma: Главная, Задания, Улыбка, Бейджи, Ещё.
+  const smilePages = new Set(['home','quests','smilepay','collection','profile','ranking']);
+  const introPages = new Set(['welcome','phone']);
+  const routes = new Set([...tabs.map(t=>t[0]), ...smilePages, ...introPages, 'bank']);
+  // Старые адреса из прошлых версий прототипа ведут на новые экраны.
+  const legacy = {smile: 'home', login: 'home', setup: 'phone', map: 'smilepay'};
   const key = 'polarx.smile.route.2';
   const DAY = 86400000;
   const features = window.smileFeatures, catalog = window.smileCatalog;
@@ -72,6 +74,8 @@
     draft = null,
     payDraft = null,
     game = null,
+    phoneDigits = '',
+    cashbackDraft = [],
     lastFocus = null;
   // dayOffset двигает «сегодня» в режиме эксперта, чтобы на защите показать стрик и паузу.
   const today = () => calendarDay() + (state.dayOffset || 0);
@@ -136,54 +140,87 @@
   function duoMine() {
     return !!state.duo && state.events.some(e => e.day >= state.duo.start);
   }
-  const screens=window.makeSmileScreens({getState:()=>state,today,goalDays,goalDone,goalExpired,duoDone,icon,btn,navHTML,mapPage,bankPage,escapeHTML});
+  const screens=window.makeSmileScreens({getState:()=>state,today,goalDays,goalDone,duoDone,btn,escapeHTML,features,catalog});
   const bank=window.makeBankScreens({getState:()=>state,today,icon,btn,sticker:screens.sticker,escapeHTML,fmt:screens.fmt,features,catalog,streak:()=>screens.streak(),levelName:screens.levelName});
-  const bankViews={sber:bank.sber,savings:bank.savings,payments:bank.payments,history:bank.history};
+  window.smileGosList = bank.gosList;
+  const bankViews={sber:bank.sber,savings:bank.savings,payments:bank.payments,history:bank.history,bank:bankPage};
   let renderedPage = null;
   // Сбер Улыбка — мини-приложение внутри банка: свои экраны и своё нижнее меню по макетам Figma.
-  const isMini = page => smilePages.has(page) || page === 'welcome' || page === 'setup' || page === 'map';
+  const isMini = page => smilePages.has(page) || introPages.has(page);
   function currentPage(){
-    // Приложение начинается с обложки «Сбер Улыбка», как в макетах: обложка → подключение → главная.
+    // Вход в Сбер Улыбку — по макету: обложка → вход по номеру → биометрия → главная.
     let page=location.hash.slice(1);
-    if(page==='smile'||page==='login')page='home';
+    page=legacy[page]||page;
     if(!routes.has(page))return state.entered?'home':'welcome';
     if(smilePages.has(page)&&!state.entered)return 'welcome';
+    if(introPages.has(page)&&state.entered)return 'home';
     return page;
   }
   function render(){
     if(liveMap){liveMap.remove();liveMap=null}
     const page=currentPage();
-    document.documentElement.classList.toggle('simple-mode',!!state.simpleMode);
     const mini=isMini(page);
-    const intro=page==='welcome'||page==='setup';
-    const navigation=intro?'':`<nav class="smile-nav" aria-label="${mini?'Разделы Сбер Улыбки':'Разделы СберБанк Онлайн'}">${navHTML(page)}</nav>`;
-    const brand=mini?`<a class="brand-home" href="#home">${screens.sticker('ink')}<span>Сбер Улыбка</span></a>`:`<a class="brand-home" href="#sber"><span class="sber-mark">${icon('check')}</span><span>СберБанк Онлайн</span></a>`;
-    const top='';
-    const body=bankViews[page]?bankViews[page]():screens.view(page)+(page==='home'?bank.homeExtras():'');
-    const fab=state.expert&&page!=='login'?btn('expert','Эксперт','expert-fab'):'';
-    main.innerHTML=`<article class="phone screen-${page} ${mini?'mini-app':'bank-theme'}" data-page="${page}">
-      <header class="app-header"><div class="app-bar">${brand}${navigation}${mini?'<a class="guide-link" href="#sber">‹ СберБанк Онлайн</a>':''}</div></header>
-      <div class="phone-scroll ${page===renderedPage?'':'view-enter'}">${top}${body}</div>${fab}</article>`;
+    document.documentElement.classList.toggle('simple-mode',!!state.simpleMode);
+    document.documentElement.classList.toggle('fx-mode',mini);
+    const fab=state.expert?btn('expert','Эксперт','expert-fab'):'';
+    if(mini){
+      const prev=main.querySelector('.fx-scroll'),keep=page===renderedPage&&prev?prev.scrollTop:0;
+      main.innerHTML=`<article class="fx-app fx-page-${page}" data-page="${page}"><div class="fx-scroll ${page===renderedPage?'':'view-enter'}">${screens.view(page,phoneDigits)}</div>${smilePages.has(page)?screens.tabbar(page):''}${fab}</article>`;
+      if(keep)main.querySelector('.fx-scroll').scrollTop=keep;
+    }else{
+      const navigation=`<nav class="smile-nav" aria-label="Разделы СберБанк Онлайн">${navHTML(page)}</nav>`;
+      const brand=`<a class="brand-home" href="#sber"><span class="sber-mark">${icon('check')}</span><span>СберБанк Онлайн</span></a>`;
+      main.innerHTML=`<article class="phone screen-${page} bank-theme" data-page="${page}">
+        <header class="app-header"><div class="app-bar">${brand}${navigation}</div></header>
+        <div class="phone-scroll ${page===renderedPage?'':'view-enter'}">${bankViews[page]()}</div>${fab}</article>`;
+    }
     renderedPage=page;
-    if(page==='map')mountMap();
+    if(page==='smilepay')mountMap();
     if(page==='sber'||page==='home')maybePauseOffer();
+  }
+  // Ввод номера на экране «Вход по номеру»: обновляем только строку номера и кнопку.
+  function updatePhone(){
+    const out=$('#phone-digits');
+    if(!out)return render();
+    out.textContent=screens.phoneText(phoneDigits);
+    const next=main.querySelector('[data-action=phonenext]');
+    if(next)next.disabled=phoneDigits.length!==10;
+  }
+  function phoneKey(key){
+    if(key==='del')phoneDigits=phoneDigits.slice(0,-1);
+    else if(phoneDigits.length<10)phoneDigits+=key;
+    updatePhone();
+  }
+  // После номера — обязательная биометрия: без неё Сбер Улыбка не открывается.
+  function phoneNext(){
+    if(phoneDigits.length!==10)return;
+    state.phone='+7 '+screens.phoneText(phoneDigits);
+    state.loggedIn=true;
+    persist();
+    registration('enter');
   }
   function bankPage(){
     return `<section><h1 class="screen-title">Способы оплаты</h1><div class="bank-wallet"><small>СберБанк Онлайн · концепт</small><h2>Кошелёк</h2><div><a href="#smile">${icon('scan')}Оплата улыбкой</a><a href="${qrInfo}" target="_blank" rel="noopener">${icon('qr')}По QR</a></div></div><div class="menu-group">${btn('opensetup',icon('camera')+' Регистрация биометрии','menu-row')}${btn('map',icon('map')+' Места на карте','menu-row')}</div></section>`;
   }
   function help() {
-    show('Как платить улыбкой', `<div class="steps"><p><b>1. Подключи сервис в Сбере.</b><br>Проверь подключение и выбранную карту в официальном приложении банка.</p><p><b>2. У кассы выбери оплату улыбкой.</b><br>Посмотри в камеру подходящего терминала. Телефон доставать не требуется.</p><p><b>3. Получи прогресс.</b><br>Событие оплаты проходит антифрод и двигает стрик, уровень и задания. В демо терминал эмулируется кнопкой «Оплата».</p></div><a class="primary block" href="${official}" target="_blank" rel="noopener">Инструкция Сбера</a>`);
+    show('Как это работает', `<div class="steps"><p><b>1. Подключите улыбку.</b><br>Вход через Сбер ID и биометрия — один раз. Дальше вход в Сбер Улыбку и подтверждения — по улыбке.</p><p><b>2. Платите взглядом.</b><br>У кассы выберите оплату улыбкой и посмотрите в камеру терминала. Телефон и карта не нужны.</p><p><b>3. Получайте опыт.</b><br>Оплата проходит антифрод и засчитывается в задания дня, серию и бейджи. В демо терминал эмулирует кнопка «Я оплатил улыбкой».</p></div><a class="primary block" href="${official}" target="_blank" rel="noopener">Инструкция Сбера</a>`);
   }
-  function mapPage() {
-    const saved = state.places;
-    return section('Мои места', `<span class="location">${icon('pin')}Якутск</span>`) + `<p class="section-note">Сохраняй места, где ты сам видел терминал с оплатой улыбкой.</p><div class="map-layout"><section class="pane"><div id="live-map" aria-label="Карта личных мест, Якутск"></div><div class="map-foot"><span>© OpenStreetMap</span>${btn('addplace', 'Добавить точку', 'textbtn')}</div></section><section class="card"><h2 class="card-top">${saved.length ? 'Сохранённые места' : 'Первое место'}</h2>${saved.length ? `<div class="place-list">${saved.map(p => btn('pick', `<span class="tile">${icon('pin')}</span><span><strong>${escapeHTML(p.name)}</strong><small>${escapeHTML(p.address || 'Точка на карте')}</small></span>`, 'place ' + (selected === p.id ? 'active' : ''), `data-id="${p.id}"`)).join('')}</div>` : `<p class="section-note">После покупки поставь точку на карте и дай ей название. Она останется в твоём списке на этом устройстве.</p>`}${btn('addplace', 'Сохранить место', 'secondary bank-link')}</section></div>`;
+  function partnerSheet(id) {
+    const p = catalog.partners.find(x => x.id === id);
+    if (!p) return;
+    const rate = screens.cashbackRate(p.category), task = screens.TASKS[p.category];
+    show(escapeHTML(p.name), `<p class="muted">${catalog.categories[p.category] || ''} · Якутск</p><p class="big-number">${rate}%</p><p>Кэшбэк при оплате улыбкой${rate > 1 ? ' — категория выбрана на этот месяц' : ''}. Картой — 1%.</p>${task ? `<p class="small-note">Задание дня «${task.title}» — +${task.xp} XP.</p>` : ''}${btn('pay', 'Я оплатил улыбкой', 'primary block')}`);
+    payDraft = {partner: p.id, amount: payDraft?.amount || 320, member: 'me'};
   }
+  // Карта на вкладке «Улыбка»: где работает оплата улыбкой и какой там кэшбэк.
   function mountMap() {
-    if (!window.L) return;
+    const el = document.getElementById('live-map');
+    if (!window.L || !el) return;
     const p = state.places.find(x => x.id === selected);
-    liveMap = L.map('live-map', {
-      scrollWheelZoom: false
-    }).setView(p ? [p.lat, p.lon] : [62.0325, 129.7302], p ? 15 : 13);
+    liveMap = L.map(el, {
+      scrollWheelZoom: false,
+      zoomControl: false
+    }).setView(p ? [p.lat, p.lon] : [62.0302, 129.7310], p ? 15 : 14);
     const offlinePane = liveMap.createPane('city-streets');
     offlinePane.style.zIndex = '175';
     L.geoJSON(window.yakutskStreets, {
@@ -199,12 +236,17 @@
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
     }).addTo(liveMap);
+    for (const partner of catalog.partners.filter(x => !x.id.startsWith('msk'))) {
+      const rate = screens.cashbackRate(partner.category);
+      L.circleMarker([partner.lat, partner.lon], {radius: 10, weight: 2.5, color: '#000', fillColor: rate > 1 ? '#BEFF6C' : '#FFFFFF', fillOpacity: 1})
+        .addTo(liveMap).bindTooltip(`${escapeHTML(partner.name)} · ${rate}%`).on('click', () => partnerSheet(partner.id));
+    }
     for (const place of state.places) {
       const marker = L.circleMarker([place.lat, place.lon], {
         radius: 9,
         weight: 3,
         color: 'white',
-        fillColor: '#6841b6',
+        fillColor: '#AF96FB',
         fillOpacity: 1
       }).addTo(liveMap);
       marker.bindTooltip(escapeHTML(place.name));
@@ -231,7 +273,7 @@
   /* ---------- Оплата: эмулятор терминала → антифрод → геймификация ---------- */
   const kindFor = category => ({coffee:'coffee', groceries:'shop', food:'food'})[category] || category;
   const bonusLabel = () => ({savings:'на накопительный счёт', charity:'в благотворительный фонд'})[state.bonusTarget] || 'в игре';
-  const scanAnim = text => `<div class="scan-anim" role="status">${screens.sticker('lime')}<span class="ring" aria-hidden="true"></span><p>${text}</p></div>`;
+  const scanAnim = text => `<div class="scan-anim fx-scan" role="status">${screens.asterisk('#BEFF6C', 'spin')}<p>${text}</p></div>`;
   function afterScan(text, done) {
     show('Оплата улыбкой', scanAnim(text));
     setTimeout(done, reducedMotion() ? 150 : 1100);
@@ -255,9 +297,10 @@
   function seedDemo() {
     const ready = new URLSearchParams(location.search).get('demo') === 'ready';  // ?demo=ready — без онбординга, для скриншотов
     state = {...fresh(), loggedIn: true, entered: ready, nickname: 'Алина', facePractice: ready, preferredCard: 'Карта Сбера', ageGroup: '30-44',
+      phone: '+7 900 123-45-67', email: 'alina@sber.id', bonusDays: [calendarDay() - 1],
       family: [{id: 'mom', name: 'Мама', relation: 'Родитель', sameCard: false}, {id: 'kid', name: 'Тимур', relation: 'Ребёнок', sameCard: true}]};
     const plan = [[-6,'ykt-coffee-07',280,'me',9],[-5,'ykt-shop-03',1240,'me',18],[-4,'ykt-coffee-12',310,'me',8],[-4,'ykt-food-05',450,'mom',13],
-      [-3,'ykt-pharm-02',620,'me',19],[-2,'ykt-shop-09',980,'mom',17],[-1,'ykt-coffee-07',340,'me',9],[-1,'ykt-coffee-07',330,'me',9.05],[-1,'ykt-food-05',390,'me',13],[0,'ykt-metro-01',50,'me',8.5],[0,'ykt-coffee-07',320,'me',9]];
+      [-3,'ykt-pharm-02',620,'me',19],[-2,'ykt-shop-09',980,'mom',17],[-2,'ykt-food-05',410,'me',13],[-1,'ykt-coffee-07',340,'me',9],[-1,'ykt-coffee-07',330,'me',9.05],[-1,'ykt-fuel-04',1850,'me',18],[0,'ykt-metro-01',50,'me',8.5],[0,'ykt-coffee-07',320,'me',9]];
     for (const [d, pid, amount, member, hour] of plan) {
       state.dayOffset = d;
       const ts = (calendarDay() + d) * DAY + (hour - 9) * 3600000;  // часы в UTC+9, Якутск
@@ -271,23 +314,19 @@
   function recordPayment({partner, amount, member = 'me', ts = nowTs()}) {
     const event = buildEvent(partner, amount, member, ts);
     const before = screens.balance(), wasDone = goalDone(), first = !state.events.some(e => e.ts && e.counted === 'full' && (e.member || 'me') === 'me');
+    const had = new Set(screens.ledger().map(e => e.key + ':' + e.day));
     state.events.push(event);
     const completedGoal = !wasDone && goalDone();
     if (completedGoal) state.earnedGoal = true;
     persist();
     render();
-    return {event, gain: screens.balance() - before, completedGoal, first: first && event.counted === 'full' && member === 'me'};
+    // Что именно принесла эта оплата: задание дня, бейдж серии — для экрана «Успех оплаты».
+    const earned = screens.ledger().filter(e => !had.has(e.key + ':' + e.day));
+    return {event, gain: screens.balance() - before, earned, completedGoal, first: first && event.counted === 'full' && member === 'me'};
   }
-  function paymentResult({event, gain, completedGoal, first}, title) {
-    const fam = features.familyStreak(state.events, today());
-    const visited = new Set(state.events.filter(e => e.day === event.day && !e.refunded && e.counted === 'full' && (e.member || 'me') === 'me').map(e => e.placeKey)).size;
-    const who = (state.family || []).find(m => m.id === event.member)?.name;
-    const head = event.counted === 'none' ? 'Оплата прошла' : first ? 'Первая улыбка!' : 'Так держать!';
-    show(title || head, `<div class="receipt reward-arrival">${screens.sticker(event.counted === 'none' ? 'frost' : 'lime')}<div><div class="reward-txt">${gain ? `+${gain} ₽ ${bonusLabel()}` : `−${screens.fmt(event.amount)} ₽`}</div><strong>${escapeHTML(event.partner)}</strong><p class="sub">${who ? escapeHTML(who) + ' · ' : ''}${dateText(event.day)}</p></div></div>
-      <p class="verdict-line"><i class="verdict ${event.counted}">${bank.verdictLabel[event.counted]}</i> ${escapeHTML(event.reason)}</p>
-      ${completedGoal ? '<p>Личная цель недели выполнена.</p>' : ''}
-      <div class="progress-title"><span>Места сегодня</span><strong>${Math.min(visited,3)} / 3</strong></div><progress value="${Math.min(visited,3)}" max="3"></progress>
-      <p class="small-note">Семейный стрик: ${fam} дн.</p>${btn('close','Готово','primary block')}`);
+  // Экран «Успех оплаты» из макета: снежинка, «Улыбка засчитана!», серия и кнопка «Забрать +N XP».
+  function paymentResult(result, title) {
+    show(null, screens.success(result, title), 'fx-success');
   }
   function pay(form) {
     const f = new FormData(form);
@@ -389,7 +428,7 @@
     const before = screens.balance();
     e.refunded = true; e.rule = 'refund'; e.reason = 'Покупка возвращена: награда за неё отменена.';
     persist(); render();
-    show('Возврат покупки', `<p><i class="verdict none">Возврат</i> ${escapeHTML(e.partner)} · ${screens.fmt(e.amount)} ₽</p><p>${before - screens.balance() ? `Награда отменена: −${before - screens.balance()} ₽ ${bonusLabel()}.` : 'Эта покупка не давала награды, прогресс не изменился.'}</p>${btn('close','Готово','primary block')}`);
+    show('Возврат покупки', `<p><i class="verdict none">Возврат</i> ${escapeHTML(e.partner)} · ${screens.fmt(e.amount)} ₽</p><p>${before - screens.balance() ? `Награда отменена: −${before - screens.balance()} XP.` : 'Эта покупка не давала опыта, прогресс не изменился.'}</p>${btn('close','Готово','primary block')}`);
   }
   function txDetail(id) {
     const e = state.events.find(x => x.id === id);
@@ -447,7 +486,9 @@
       e.preventDefault();
       const value=form.elements.nickname.value.trim();
       if(!value){form.elements.nickname.focus();return}
-      state.nickname=value;persist();close();render();notify('Имя сохранено');return;
+      state.nickname=value;
+      if(form.elements.email)state.email=form.elements.email.value.trim();
+      persist();close();render();notify('Профиль сохранён');return;
     }
     if (form.id === 'new-place') {
       e.preventDefault();
@@ -534,10 +575,12 @@
       if (mode === 'enter') notify(result.skipped ? 'Вход без камеры — только для демо' : 'Биометрия подтверждена — добро пожаловать в Сбер Улыбку');
     }, {allowSkip: !!state.expert});
   }
-  function show(title, body) {
+  // title === null — заголовок внутри тела (экран «Успех оплаты»); cls — вид шторки.
+  function show(title, body, cls = '') {
     leaveRegistration();
     if (!modal.open) lastFocus = document.activeElement;
-    $('#sheet-body').innerHTML = `<h2 id="sheet-title">${title}</h2>${body}`;
+    modal.classList.toggle('fx-success', cls === 'fx-success');
+    $('#sheet-body').innerHTML = `${title === null ? '' : `<h2 id="sheet-title">${title}</h2>`}${body}`;
     if (!modal.open) modal.showModal();
   }
   function close() {
@@ -547,6 +590,7 @@
   modal.addEventListener('close', () => {
     if (modal.open) return;
     leaveRegistration();
+    modal.classList.remove('fx-success');
     game = null;
     if (lastFocus?.isConnected) lastFocus.focus();
   });
@@ -581,14 +625,7 @@
       preventScroll: true
     });
   });
-  function section(title, right = '') {
-    return `<div class="section-head"><h1>${title}</h1>${right}</div>`;
-  }
   function navHTML(page) {
-    if (isMini(page)) {
-      const current = page === 'map' ? 'quests' : page;
-      return miniTabs.map(([id, label, symbol]) => `<a href="#${id}" ${current === id ? 'class="active" aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('');
-    }
     const active = page === 'bank' ? 'sber' : page;
     return tabs.map(([id, label, symbol]) => `<a href="#${id}" ${active === id ? 'class="active" aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('');
   }
@@ -634,6 +671,7 @@
         current.open = [];
         if (current.matched.length === 6) {
           state.gamesWon++;
+          state.gameDay = today();
           persist();
           render();
         }
@@ -754,24 +792,81 @@
       case 'openbank': nav('bank');break;
       case 'opensetup': nav('setup');break;
       case 'filteraward':
-        screens.filters.award=id;screens.filters.limit=9;render();break;
+        screens.filters.award=id;screens.filters.limit=9;close();render();break;
       case 'moreawards':
         screens.filters.limit+=12;render();break;
       case 'filterrank': screens.filters.rank=id;render();break;
-      case 'awarddetail':{
-        const [title,,symbol,count,max,detail]=screens.awards()[Number(id)];
-        show(title, screens.sticker('lime',escapeHTML(symbol))+`<p>${detail}</p><p class="small-note">${Math.min(count,max)} из ${max} · ${count>=max?'Открыто':'В процессе'}</p>`+btn('close','Понятно','primary block'));break;
+      case 'awarddetail':
+      case 'badge':{
+        const [title,,symbol,count,max,detail]=screens.awards()[Number(id)]||[];
+        if(!title)break;
+        show(title, `<div class="fx-sheet-ava">${screens.asterisk(count>=max?'#BEFF6C':'#E4E9F2','small')}</div><p>${detail}</p><p class="small-note">Серия ${Math.min(count,max)} из ${max} ${symbol==='1'?'дня':'дней'} · ${count>=max?'бейдж получен':'в процессе'}</p>`+btn('close','Понятно','primary block'));break;
       }
+      /* ---------- Экраны из макета Figma ---------- */
+      case 'skip': nav('sber'); break;
+      case 'lang':
+        show('Язык', `<div class="menu-group">${[['Русский','Выбран'],['English','Скоро'],['Саха тыла','Скоро']].map(([l,s],i)=>`<div class="menu-row"><span><strong>${l}</strong><small>${s}</small></span>${i?'':icon('check')}</div>`).join('')}</div>${btn('close','Готово','primary block')}`);break;
+      case 'phonekey': phoneKey(id); break;
+      case 'phonedel': phoneKey('del'); break;
+      case 'phonenext': phoneNext(); break;
+      case 'streak':{
+        const st=screens.streak(),fam=features.familyStreak(state.events,today()),left=screens.freezesLeft();
+        show('Серия',`<p class="big-number">${st} ${st%10===1&&st%100!==11?'день':[2,3,4].includes(st%10)&&![12,13,14].includes(st%100)?'дня':'дней'}</p><p>Платите улыбкой хотя бы раз в день — серия растёт, за 3, 7, 14 и 30 дней открываются бейджи. Покупки дешевле 100 ₽ тоже продлевают серию.</p><p class="small-note">Лёд: ${left} шт. Заморозка сохраняет серию на день без оплаты. Новый лёд — за серию 7 и 14 дней. Семейный стрик — ${fam} дн.</p>${btn('freeze','Заморозить серию','primary block')}${btn('close','Понятно','secondary block')}`);break;
+      }
+      case 'freeze':{
+        const t=today(),paid=state.events.some(e=>e.day===t&&!e.refunded&&(e.member||'me')==='me'&&e.counted!=='none');
+        if((state.frozenDays||[]).includes(t)){notify('Серия уже заморожена на сегодня');break}
+        if(paid){show('Серия в безопасности','<p>Сегодня уже есть оплата улыбкой — замораживать серию не нужно. Лёд пригодится в день, когда не получится заплатить.</p>'+btn('close','Понятно','primary block'));break}
+        if(!screens.freezesLeft()){show('Лёд закончился','<p>Новый лёд даётся за серию 7 и 14 дней. Сегодня серию можно продлить только оплатой улыбкой.</p>'+btn('pay','Я оплатил улыбкой','primary block'));break}
+        state.frozenDays=[...(state.frozenDays||[]),t];persist();close();render();notify('Серия заморожена на сегодня · −1 лёд');break;
+      }
+      case 'dailybonus':
+        if((state.bonusDays||[]).includes(today())){notify('Бонус дня уже получен — заходите завтра');break}
+        state.bonusDays=[...(state.bonusDays||[]),today()];persist();render();notify('+10 XP · бонус дня');break;
+      case 'cashback':
+        cashbackDraft=[...screens.cashbackChosen()];show('Кэшбэк месяца',screens.cashbackSheet(cashbackDraft));break;
+      case 'cbtoggle':
+        if(cashbackDraft.includes(id))cashbackDraft=cashbackDraft.filter(c=>c!==id);
+        else if(cashbackDraft.length<4)cashbackDraft=[...cashbackDraft,id];
+        else{notify('Можно выбрать только 4 категории');break}
+        show('Кэшбэк месяца',screens.cashbackSheet(cashbackDraft));break;
+      case 'cbsave':
+        if(cashbackDraft.length!==4)break;
+        state.cashback={month:new Date(today()*DAY).toISOString().slice(0,7),cats:cashbackDraft};persist();close();render();notify('Категории кэшбэка сохранены');break;
+      case 'privilege':{const p=screens.privilege(id);if(p)show(p.title,p.html);break}
+      case 'partner': partnerSheet(id); break;
+      case 'level':
+        show('Мой уровень',screens.levelSheet());break;
+      case 'settings':
+        show('Настройки',`<div class="fx-rows">${screens.settingsSheet()}</div>`);break;
+      case 'logout':
+        state.entered=false;persist();close();nav('sber');notify('Вы вышли из Сбер Улыбки. Войти снова — по улыбке');break;
+      case 'claim':
+        close();notify(`+${id} XP — опыт начислен`);break;
+      case 'task':{
+        const t=screens.TASKS[id];
+        const info=id==='weekly'?['3 оплаты за неделю','Три оплаты улыбкой с понедельника по воскресенье — +120 XP. Считаются покупки от 100 ₽, прошедшие антифрод.']:t?[t.title,`Оплатите улыбкой в категории «${catalog.categories[id]||t.sub}» — +${t.xp} XP. Задание засчитывается один раз в день${id==='transport'?', даже если поездка дешевле 100 ₽':''}.`]:null;
+        if(info)show(info[0],`<p>${info[1]}</p>${btn('pay','Я оплатил улыбкой','primary block')}`);break;
+      }
+      case 'tasksfilter': nav('quests'); break;
+      case 'awardsfilter':
+        show('Показать',`<div class="tabs-strip">${['Все','Серии','Покупки'].map(k=>btn('filteraward',k,'chip-btn '+(screens.filters.award===k?'chosen':''),`data-id="${k}" aria-pressed="${screens.filters.award===k}"`)).join('')}</div>`);break;
+      case 'pauseoffer':{
+        const o=catalog.offers.find(x=>x.id===state.pauseOffer?.offerId);
+        if(o)show('Давно не виделись',`<p>${escapeHTML(state.pauseOffer.message)}</p><p><b>${escapeHTML(o.title)}.</b> ${escapeHTML(o.terms)}</p>${btn('pay','Я оплатил улыбкой','primary block')}`);break;
+      }
+      case 'scrollmap': document.getElementById('live-map')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'center'}); break;
+      case 'scrollprivileges': document.getElementById('privileges')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'start'}); break;
       case 'privacy':
         show('Данные и камера','<p>При открытии камеры браузер запрашивает разрешение. Подсказки работают на устройстве. Видео, звук с микрофона и координаты лица не сохраняются. При выходе камера выключается.</p><p class="small-note">Это самостоятельный хакатонный MVP. Зарегистрировать биометрию и привязать настоящую карту можно в Сбере.</p>'+btn('close','Понятно','primary block'));break;
       case 'editname':
-        show(currentPage()==='setup'?'Сбер ID · игровой профиль':'Моё имя',`<form id="profile-name">${currentPage()==='setup'?'<p class="small-note">Для прототипа достаточно имени. Вход в банковский аккаунт не требуется.</p>':''}<label class="form-label" for="nickname">Как к тебе обращаться?</label><input id="nickname" name="nickname" maxlength="22" value="${screens.name()}" required autocomplete="off"><button class="primary block">Сохранить</button></form>`);break;
+        show('Профиль',`<form id="profile-name"><label class="form-label" for="nickname">Как к вам обращаться?</label><input id="nickname" name="nickname" maxlength="22" value="${screens.name()}" required autocomplete="off"><label class="form-label" for="email">Эл. почта</label><input id="email" name="email" type="email" maxlength="60" value="${escapeHTML(state.email||'')}" autocomplete="off" placeholder="Необязательно"><p class="small-note">Телефон ${escapeHTML(state.phone||'')} привязан к Сбер ID и меняется в банке.</p><button class="primary block">Сохранить</button></form>`);break;
       case 'choosecard':
         show('Выбери карту','<p>Какой картой ты обычно пользуешься? Здесь сохраняется только твой выбор. Подключение карты доступно в Сбере.</p>'+['Карта Сбера','Карта другого банка'].map(v=>btn('cardchoice',v,'secondary block',`data-id="${v}"`)).join(''));break;
       case 'cardchoice':
         state.preferredCard=id;persist();close();render();break;
       case 'points':
-        show('Игровой счёт',`<p class="big-number">${screens.balance()} ₽</p><p>Первая отметка — 300 ₽. Каждый следующий отмеченный день — 10 ₽, с уровня «Алмаз» — 20 ₽. Три разных места за день дают ещё 50 ₽, совместная цель с другом — по 100 ₽ каждому.</p><p class="small-note">Уровни: Льдинка → Снежинка → Иней → Айсберг → Алмаз. Новый уровень открывается каждые три отмеченных дня. Все суммы в MVP условные.</p>`+btn('close','Готово','primary block'));break;
+        show('Мой уровень',screens.levelSheet());break;
       case 'updates':
         show('Уведомления',state.events.length?`<p>Последняя отметка — ${dateText(state.events[state.events.length-1].day)}. Новые достижения появляются в разделе «Награды».</p>`:'<p>Пока тихо. После первой отметки откроется достижение «Первая улыбка».</p>');break;
       case 'questinfo':
@@ -855,6 +950,13 @@
         flip(Number(id));
         break;
     }
+  });
+  // Ввод номера с физической клавиатуры на экране «Вход по номеру».
+  document.addEventListener('keydown', e => {
+    if (modal.open || currentPage() !== 'phone') return;
+    if (/^\d$/.test(e.key)) { phoneKey(e.key); e.preventDefault(); }
+    else if (e.key === 'Backspace') { phoneKey('del'); e.preventDefault(); }
+    else if (e.key === 'Enter' && phoneDigits.length === 10) { e.preventDefault(); phoneNext(); }
   });
   window.addEventListener('storage', e => {
     if (e.key !== key) return;
