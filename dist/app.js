@@ -163,7 +163,7 @@
     // Вход в Сбер Улыбку — по макету: обложка → вход по номеру → биометрия → главная.
     let page=location.hash.slice(1);
     page=legacy[page]||page;
-    if(!routes.has(page))return state.entered?'home':'welcome';
+    if(!routes.has(page))return 'sber';  // старт всегда с главной СберБанк Онлайн; Сбер Улыбка — по кнопке
     if(smilePages.has(page)&&!state.entered)return 'welcome';
     if(introPages.has(page)&&state.entered)return 'home';
     return page;
