@@ -186,3 +186,113 @@ html.simple-mode .p-row-main small{font-size:14px;line-height:18px}
 /* Кнопка Сбер Улыбки на главной банка — знак из макета (рамка сканера и улыбка) */
 .bank-theme .sb-smile{background:#00E55B!important;border:0!important}
 .sb-smile-logo{width:30px;height:30px;fill:none;stroke:#000;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Биометрия и вход по улыбке: новый экран (камера в «линзе», кольцо из 4 шагов) ---------- */
+html body dialog#sheet.registration-sheet{position:fixed;inset:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:var(--p-bg);color:#000;color-scheme:light;box-shadow:none;font-family:var(--p-font)}
+html body dialog#sheet.registration-sheet::before{display:none}
+#sheet.registration-sheet::backdrop{background:var(--p-bg)}
+#sheet.registration-sheet #sheet-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html body #sheet.registration-sheet .close{top:calc(max(env(safe-area-inset-top),14px) + 6px);left:20px;right:auto;width:40px;height:40px;border:0;border-radius:50%;background:var(--p-ink);color:#fff;font-size:22px;z-index:3}
+html.embed body #sheet.registration-sheet .close{top:54px}
+#sheet.registration-sheet #sheet-body,#sheet.registration-sheet #sheet-body>div{height:100%}
+.bx{display:flex;flex-direction:column;align-items:center;height:100%;padding:calc(max(env(safe-area-inset-top),14px) + 64px) 24px calc(20px + env(safe-area-inset-bottom));text-align:center}
+html.embed .bx{padding-top:112px}
+html body #sheet .bx .bio-mode{position:static;display:inline-flex;align-items:center;gap:8px;min-height:0;padding:6px 14px;border-radius:16px;background:#fff;color:#000;font:500 13px/18px var(--p-font)}
+html body #sheet .bx .bio-mode i{width:8px;height:8px;border-radius:50%;background:var(--p-green);clip-path:none}
+html body #sheet .bx .bio-copy{display:block;margin:16px 0 0;padding:0;border-radius:0;background:none;color:#000;min-height:96px}
+html body #sheet .bx .bio-copy h3{margin:0;font:700 28px/34px var(--p-font);letter-spacing:-.3px}
+html body #sheet .bx .bio-copy p{margin:8px auto 0;max-width:300px;color:var(--p-grey);font:400 15px/21px var(--p-font)}
+html body #sheet .bx .bio-stage{position:relative;flex:none;width:min(290px,72vw);height:auto;aspect-ratio:1;margin:18px 0 0;border:0;border-radius:50%;background:none;overflow:visible}
+html body #sheet .bx .bio-stage::before{display:none}
+.bx-ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bx-seg{fill:none;stroke:#D8E6D6;stroke-width:5;stroke-linecap:round;transition:stroke .35s}
+.bx-seg.active{stroke:#000;animation:bx-pulse 1.2s ease-in-out infinite}
+.bx-seg.on{stroke:var(--p-green);animation:none}
+.bx-lens{position:absolute;inset:11%;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 50% 40%,#fff,#E4F0E2)}
+html body #sheet .bx .bio-video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:0;transition:opacity .4s}
+html body #sheet .bx .bio-stage.live .bio-video{opacity:1}
+html body #sheet .bx .bio-trace{display:none}
+.bx-lens::after{content:'';position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+html body #sheet .bx .bx-arrow{position:absolute;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--p-ink);color:var(--p-green);font:700 22px/1 var(--p-font);transform:translate(-50%,-50%);left:50%;top:100%;transition:left .35s,top .35s,opacity .3s;box-shadow:0 6px 16px rgba(10,15,20,.18)}
+html body #sheet [data-motion=left] .bx .bx-arrow{left:0;top:50%}
+html body #sheet [data-motion=right] .bx .bx-arrow{left:100%;top:50%}
+html body #sheet [data-motion=down] .bx .bx-arrow{left:50%;top:100%}
+html body #sheet [data-motion=up] .bx .bx-arrow{left:50%;top:0}
+.bx .bio-stage[data-phase=done] .bx-arrow,.bx .bio-stage[data-phase=starting] .bx-arrow{opacity:0}
+html body #sheet .bx .bio-seal{position:absolute;inset:11%;display:none;place-items:center;width:auto;height:auto;margin:0;transform:none;border-radius:50%;background:var(--p-green);color:#000;box-shadow:none}
+html body #sheet .bx .bio-stage[data-phase=done] .bio-seal{display:grid;animation:fx-pop .5s cubic-bezier(.2,1.4,.4,1) both}
+.bx .bio-seal svg{width:38%;height:38%;fill:none;stroke:#000;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+html body #sheet .bx .bio-stage[data-phase=error] .bx-lens{background:#FFE9EE}
+html body #sheet .bx .bio-camera-note{margin:22px 0 0;min-height:18px;color:var(--p-grey);font:400 13px/18px var(--p-font)}
+html body #sheet .bx .bio-actions{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:auto;padding-top:16px}
+html body #sheet .bx .bio-actions :is(button,a){display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin:0;padding:14px 20px;border:0;border-radius:26px;background:#fff;color:#000;box-shadow:inset 0 0 0 1px var(--p-line);font:600 16px/20px var(--p-font);text-decoration:none}
+html body #sheet .bx .bio-actions :is(.primary,[data-bio=repeat],[data-login=retry]){background:var(--p-ink);color:#fff;box-shadow:none}
+html body #sheet .bx .bio-actions .textbtn{background:none;box-shadow:none;min-height:40px;color:var(--p-grey);font-weight:500}
+@keyframes bx-pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.bx-seg.active{animation:none}}
+
+/* ---------- СберБанк Онлайн: тёмная тема, как в приложении ---------- */
+.phone.bank-theme{--sb-bg:#0A2421;--sb-card:#123430;--sb-card-2:#173E39;--sb-line:#1E4741;--sb-text:#F2F7F5;--sb-muted:#8FA8A1;--sb-green:#21A038;--sb-link:#7BE495;
+  background:linear-gradient(180deg,#0E3A34 0%,#0A2421 55%,#081C1A 100%);color:var(--sb-text);font-family:-apple-system,"SF Pro Text",Inter,"Segoe UI",sans-serif}
+html:has(.bank-theme),html:has(.bank-theme) body{background:#0A2421}
+.bank-theme .smile-nav{background:#0B201E!important;border-color:var(--sb-line)!important}
+.bank-theme .smile-nav a{color:#7F9690!important}
+.bank-theme .smile-nav a.active{color:#fff!important}
+.bank-theme .smile-nav .active .icon{color:#7BE495!important}
+.bank-theme :is(.sb-list,.sb-panel,.sb-tile,.sb-card,.sb-square,.sb-chips span){background:var(--sb-card)!important;color:var(--sb-text)!important;box-shadow:none!important;border-color:var(--sb-line)!important}
+.bank-theme .sb-row{color:var(--sb-text)}
+.bank-theme :is(.sb-title,.sb-sub){color:var(--sb-text)}
+.sbd{display:flex;flex-direction:column;gap:14px;margin:0 calc(var(--gutter) * -1);color:#F2F7F5}
+.sbd-top{padding:max(16px,env(safe-area-inset-top)) var(--gutter) 22px;border-radius:0 0 30px 30px;background:linear-gradient(180deg,#123F38,#0E332E);box-shadow:inset 0 -1px 0 #ffffff10}
+html.embed .sbd-top{padding-top:58px}
+.sbd-row{display:flex;align-items:center;gap:10px}
+.sbd-ava{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#5BD08A,#1F8F5E);color:#fff;font-weight:700;font-size:18px;text-decoration:none}
+.sbd-search{flex:1;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:16px;background:rgba(255,255,255,.08);color:#8FA8A1;font-size:16px}
+.sbd .icon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sbd-ic{display:grid;place-items:center;width:40px;height:44px;border:0;background:none;color:#F2F7F5;cursor:pointer}
+.sbd-ic .icon{width:26px;height:26px}
+.sbd-label{display:block;margin-top:22px;color:#9DB3AD;font-size:15px}
+.sbd-balance{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.sbd-balance a{color:#F2F7F5;text-decoration:none;font-weight:600;font-size:32px;line-height:38px;letter-spacing:-.5px}
+.sbd-balance em{font-style:normal;color:#8FA8A1}
+.sbd-balance b{margin-left:10px;color:#8FA8A1;font-weight:400;font-size:24px}
+.sbd-balance span{display:flex;gap:16px;color:#F2F7F5}
+.sbd-grid{display:flex;gap:10px;margin-top:18px}
+.sbd-side{display:grid;gap:8px;flex:none}
+.sbd-sq{display:grid;place-items:center;width:62px;height:58px;border:0;border-radius:18px;background:rgba(255,255,255,.07);color:#F2F7F5;cursor:pointer}
+.sbd-sq .icon{width:28px;height:28px}
+.sbd-smile{height:66px;background:radial-gradient(circle at 80% 100%,rgba(123,228,149,.35),transparent 60%),rgba(255,255,255,.08)}
+.sbd-smile-ic{width:34px;height:34px;fill:none;stroke:#A6F36B;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.sbd-cards{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin-right:calc(var(--gutter) * -1);padding-right:var(--gutter)}
+.sbd-cards::-webkit-scrollbar{display:none}
+.sbd-card{flex:none;display:flex;flex-direction:column;align-items:flex-start;width:138px;min-height:198px;padding:14px;border:0;border-radius:22px;background:rgba(255,255,255,.07);color:#F2F7F5;text-align:left;text-decoration:none;font:inherit;cursor:pointer}
+.sbd-card strong{margin-top:auto;font-weight:600;font-size:20px;line-height:26px}
+.sbd-card small{color:#9DB3AD;font-size:13px;line-height:17px}
+.sbd-card>small:first-of-type{margin-top:4px}
+.sbd-mini-card{width:36px;height:24px;border-radius:5px;background:linear-gradient(135deg,#2E7D46,#174A2A);box-shadow:inset 0 0 0 1px #ffffff22}
+.sbd-smiley{color:#A6F36B}
+.sbd-smiley .icon{width:36px;height:36px;stroke-width:2}
+.sbd .sbd-plus{width:34px;height:34px}
+.sbd-banner{position:relative;margin:0 var(--gutter)}
+.sbd-banner-main{display:flex;align-items:center;gap:10px;width:100%;min-height:118px;padding:18px 18px 18px 20px;border:0;border-radius:24px;background:radial-gradient(ellipse at 60% 120%,rgba(123,228,149,.35),transparent 55%),#123430;color:#F2F7F5;text-align:left;font:inherit;cursor:pointer}
+.sbd-banner-main>span{flex:1}
+.sbd-banner-main strong{display:block;font-weight:700;font-size:20px;line-height:25px}
+.sbd-banner-main small{display:block;margin-top:6px;color:#9DB3AD;font-size:14px;line-height:19px}
+.sbd-banner-ic{flex:none;width:72px;height:72px;fill:none;stroke:#C9F6A0;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sbd-banner-main i{display:grid;place-items:center;flex:none;width:48px;height:34px;border-radius:17px;background:#C9F6A0;color:#0A2421}
+.sbd-banner-main i .icon{width:20px;height:20px;stroke-width:2.2}
+.sbd-banner-x{position:absolute;top:8px;right:12px;border:0;background:none;color:#8FA8A1;font-size:22px;cursor:pointer}
+.sbd-block{margin:6px var(--gutter) 0}
+.sbd-head{display:flex;align-items:baseline;justify-content:space-between}
+.sbd-head h2{margin:0;color:#F2F7F5;font-weight:700;font-size:21px;line-height:26px;letter-spacing:0}
+.sbd-head :is(span,a){color:#7BE495;font-size:15px;text-decoration:none}
+.sbd-people{display:flex;gap:16px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
+.sbd-person{display:flex;flex-direction:column;align-items:center;gap:6px;width:64px;flex:none;color:#9DB3AD;font-size:12px;text-align:center}
+.sbd-person i{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.08);color:#F2F7F5;font-weight:600;font-size:20px;font-style:normal}
+.sbd-person.new i{background:#21A038}
+.sbd-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.sbd-tile{display:flex;flex-direction:column;gap:4px;min-height:96px;padding:14px;border-radius:20px;background:rgba(255,255,255,.07);color:#F2F7F5;text-decoration:none}
+.sbd-tile strong{font-weight:600;font-size:18px;line-height:22px}
+.sbd-tile small{color:#9DB3AD;font-size:12px;line-height:16px}
+
+html body #sheet .bx .bio-dots{display:none!important}

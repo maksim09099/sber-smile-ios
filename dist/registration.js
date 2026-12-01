@@ -2,19 +2,20 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
   'use strict';
   options=options||{};
   const engine=window.polarPose;
+  // Новый экран биометрии: камера в круглой «линзе», вокруг — кольцо из четырёх сегментов (по одному на поворот головы).
   root.innerHTML=`
-    <div class="bio-stage" data-phase="starting">
-      <video class="bio-video" muted autoplay playsinline aria-label="Зеркальный предпросмотр фронтальной камеры"></video>
-      <img class="bio-portrait" src="biometric-face.webp" alt="">
-      <svg class="bio-trace" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path/><g></g></svg>
+    <div class="bx">
       <span class="bio-mode"><i></i><span>Подключение</span></span>
-      <div class="bio-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div class="bio-light" aria-hidden="true"></div>
-      <div class="bio-seal" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="m10 25 9 9 20-21"/></svg></div>
-    </div>
-    <div class="bio-dots" aria-hidden="true">${engine.actions.map((_,i)=>`<i>${i+1}</i>`).join('')}</div>
-    <div class="bio-copy" aria-live="polite" aria-atomic="true"><span class="direction-icon" aria-hidden="true">◎</span><div><h3></h3><p></p></div></div>
-    <p class="bio-camera-note" role="status"></p><div class="bio-actions"></div>`;
+      <div class="bio-copy" aria-live="polite" aria-atomic="true"><div><h3></h3><p></p></div></div>
+      <div class="bio-stage" data-phase="starting">
+        <svg class="bx-ring" viewBox="0 0 120 120" aria-hidden="true"><path class="bx-seg" d="M 21.1 94.9 A 52 52 0 0 1 21.1 25.1"/><path class="bx-seg" d="M 98.9 25.1 A 52 52 0 0 1 98.9 94.9"/><path class="bx-seg" d="M 94.9 98.9 A 52 52 0 0 1 25.1 98.9"/><path class="bx-seg" d="M 25.1 21.1 A 52 52 0 0 1 94.9 21.1"/></svg>
+        <div class="bx-lens"><video class="bio-video" muted autoplay playsinline aria-label="Зеркальный предпросмотр фронтальной камеры"></video><svg class="bio-trace" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path/><g></g></svg></div>
+        <span class="direction-icon bx-arrow" aria-hidden="true">◎</span>
+        <div class="bio-seal" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="m10 25 9 9 20-21"/></svg></div>
+      </div>
+      <div class="bio-dots" hidden>${engine.actions.map((_,i)=>`<i>${i+1}</i>`).join('')}</div>
+      <p class="bio-camera-note" role="status"></p><div class="bio-actions"></div>
+    </div>`;
   const find=s=>root.querySelector(s);
   const stage=find('.bio-stage'),video=find('video'),trace=find('.bio-trace');
   const actions=find('.bio-actions'),status=find('.bio-mode span'),note=find('.bio-camera-note');
@@ -27,6 +28,7 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
     const badge=find('.direction-icon');
     badge.textContent=symbol;
     root.dataset.motion=engine.actions[step]?.id||'center';
+    root.querySelectorAll('.bx-seg').forEach((seg,i)=>{seg.classList.toggle('on',i<step||step===4);seg.classList.toggle('active',i===step)});
     root.querySelectorAll('.bio-dots i').forEach((dot,i)=>{
       dot.classList.toggle('on',i<step);
       dot.classList.toggle('active',i===step);
