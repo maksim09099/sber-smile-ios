@@ -1,7 +1,7 @@
 /* Service Worker: прототип открывается и без сети (например, на защите с плохим Wi-Fi).
  * Стратегия «сначала сеть»: онлайн всегда свежие файлы, офлайн — последняя сохранённая версия.
  * Запросы к /api не кэшируются. */
-const CACHE = 'smilepay-v3';
+const CACHE = 'smilepay-v4';
 const CORE = ['./', 'index.html', 'style.css', 'smile.css', 'bank.css', 'figma.css', 'leaflet.css', 'leaflet.js', 'streets.js',
   'pose-engine.js', 'face-login.js', 'registration.js', 'offers.js', 'features.js', 'screens.js', 'bank.js', 'app.js',
   'inter.woff', 'rubik.woff', 'biometric-face.webp', 'onboarding-money.webp', 'fonts/onest-cyrillic-400-normal.woff2', 'fonts/onest-cyrillic-500-normal.woff2', 'fonts/onest-cyrillic-700-normal.woff2', 'fonts/onest-latin-400-normal.woff2', 'fonts/onest-latin-500-normal.woff2', 'fonts/onest-latin-700-normal.woff2', 'iney.webp', 'manifest.webmanifest', 'icons/icon-192.png'];

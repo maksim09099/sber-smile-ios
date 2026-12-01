@@ -165,7 +165,7 @@
     const fab=state.expert?btn('expert','Эксперт','expert-fab'):'';
     if(mini){
       const prev=main.querySelector('.fx-scroll'),keep=page===renderedPage&&prev?prev.scrollTop:0;
-      main.innerHTML=`<article class="fx-app fx-page-${page}" data-page="${page}"><div class="fx-scroll ${page===renderedPage?'':'view-enter'}">${screens.view(page,phoneDigits)}</div>${smilePages.has(page)?screens.tabbar(page):''}${fab}</article>`;
+      main.innerHTML=`<article class="fx-app fx-page-${page}" data-page="${page}"><div class="fx-scroll ${page===renderedPage?'':'view-enter'}">${smilePages.has(page)?`<h1 class="web-section-title">${({home:'Главная',quests:'Задания',smilepay:'Улыбка',collection:'Награды',profile:'Профиль',ranking:'Рейтинг'})[page]}</h1>`:''}${screens.view(page,phoneDigits)}</div>${smilePages.has(page)?screens.tabbar(page):''}${fab}</article>`;
       if(keep)main.querySelector('.fx-scroll').scrollTop=keep;
     }else{
       const navigation=`<nav class="smile-nav" aria-label="Разделы СберБанк Онлайн">${navHTML(page)}</nav>`;

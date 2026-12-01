@@ -243,17 +243,41 @@ html.simple-mode .fx-hero-art,html.simple-mode .fx-asterisk{animation:none}
 @keyframes fx-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.fx-hero-art,.fx-asterisk,.fx-scroll.view-enter>*,.fx-caret{animation:none!important}}
 
-/* ---------- Ноутбук на защите: мини-приложение в рамке телефона ---------- */
+
+.web-week,.web-section-title,.fx-tabbar .web-brand{display:none}
 @media(min-width:760px){
-  html.fx-mode,html.fx-mode body{background:#E9EDF2}
-  html.fx-mode main{display:flex;align-items:center;justify-content:center;min-height:100dvh}
-  .fx-app{--fx-top:44px;width:390px;height:min(844px,calc(100dvh - 48px));margin:24px auto;border-radius:48px;box-shadow:0 0 0 10px #0D0F12,0 40px 90px rgba(16,24,40,.3)}
-  .fx-app::before{content:'9:41';position:absolute;z-index:6;top:15px;left:40px;font:600 16px/20px var(--fx-font);pointer-events:none}
-  .fx-app::after{content:'';position:absolute;z-index:6;top:11px;left:50%;width:120px;height:34px;margin-left:-60px;border-radius:20px;background:#000;pointer-events:none}
-  .fx-page-welcome::before{color:#fff}
-  .fx-tabbar{padding-bottom:22px}
-  .fx-cta{bottom:100px}
-  .fx-page-home .fx-sheet{padding-bottom:190px}
-  html #sheet.fx-success:not(.registration-sheet){width:390px;height:min(844px,calc(100dvh - 48px));border-radius:48px}
+  html.fx-mode,html.fx-mode body{background:#f5f6f8}
+  html.fx-mode main{display:block;min-height:100dvh;width:100%;max-width:none;margin:0;padding:0}
+  .fx-app{--fx-top:20px;width:100%;height:100dvh;margin:0;background:#f5f6f8}
+  .fx-app:has(.fx-tabbar){padding-left:clamp(170px,17vw,248px)}
+  .fx-tabbar{inset:0 auto 0 0;width:clamp(170px,17vw,248px);display:flex;flex-direction:column;gap:7px;padding:28px 14px;border:0;border-right:1px solid #e4e9f2}
+  .fx-tabbar a{flex-direction:row;justify-content:flex-start;gap:12px;padding:13px 16px;color:#343940;font:500 16px/20px var(--fx-font);border-radius:24px}
+  .fx-tabbar a.active{background:#101114;color:white}
+  .fx-tabbar .web-brand{display:flex;font-weight:700;color:#000;margin-bottom:16px}
+  .web-section-title{display:block;max-width:1260px;margin:0 auto 20px;font:700 30px/1.1 var(--fx-font)}
+  .week-days .marked b{background:#beff6c}
+  .web-brand .fx-asterisk{width:28px;height:28px;padding:3px;border-radius:9px;background:#101114;animation:none}
+  .web-brand img{width:32px;height:32px;border-radius:10px}
+  .fx-scroll{padding:0;display:block;overflow:auto}
+  .fx-app:has(.fx-tabbar) .fx-scroll{padding:clamp(20px,2.8vw,48px)}
+  .fx-screen{position:relative;display:grid;grid-template-columns:minmax(0,0.94fr) minmax(0,1.06fr);align-items:start;gap:20px;max-width:1260px;margin:auto}
+  .fx-screen>.fx-hero{grid-column:1;grid-row:1;padding:34px 26px;min-height:260px;border-radius:28px}
+  .fx-screen>.fx-sheet,.fx-page-home .fx-sheet{grid-column:2;grid-row:1/span 3;margin:0;min-width:0;border-radius:24px;padding:24px}
+  .fx-page-home .fx-hero{padding-bottom:100px}
+  .fx-page-home .fx-cta{position:static;grid-column:1;grid-row:1;align-self:end;justify-self:center;margin:0 0 24px;transform:none;width:calc(100% - 46px)}
+  .fx-page-home .web-week{grid-column:1;grid-row:2;display:block;padding:24px;background:white;border-radius:24px}
+  .web-week h2{font:600 20px/1.3 var(--fx-font)}.week-days{display:flex;justify-content:space-between;margin:22px 0}.week-days span{display:grid;justify-items:center;gap:6px;color:#596473;font-size:12px}.week-days b{display:grid;place-items:center;width:26px;height:26px;background:#eff4e9;border-radius:50%}
+  .fx-welcome,.fx-phone{display:grid;grid-template-columns:1fr 1fr;position:relative;min-height:100dvh;padding:0}
+  .fx-welcome{background:linear-gradient(90deg,#af96fb 50%,white 50%)}.fx-welcome .fx-skip{z-index:2;right:30px;top:24px;color:#101114!important}
+  .fx-welcome .fx-hero-art{width:min(44%,300px);height:auto;padding:0;align-self:center}
+  .fx-welcome .fx-modal{align-self:center;min-height:0;border-radius:0;padding:48px 20px}.fx-modal .fx-stack{max-width:380px}
+  .fx-phone{grid-template-rows:1fr auto 1fr;background:linear-gradient(90deg,#fff172 50%,white 50%)}
+  .fx-phone .fx-phone-head{grid-row:1/4;grid-column:1;padding:48px;background:url('onboarding-money.webp') center 66% / min(20vw,220px) auto no-repeat}
+  .fx-phone .fx-phone-sheet{grid-column:2;grid-row:1;align-self:end;justify-self:center;min-height:0;width:min(100%,440px);padding:32px}
+  .fx-phone .fx-keypad{grid-column:2;grid-row:2;justify-self:center;width:min(88%,380px);margin-bottom:22px;border-radius:16px;padding:9px}
+  .fx-profile{display:block}.fx-profile .fx-hero{min-height:142px}.fx-profile .fx-profile-sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 32px;margin-top:-22px}
+  .fx-profile .fx-avatar,.fx-profile .fx-profile-name{grid-column:1/-1;justify-self:center}
+  html #sheet.fx-success:not(.registration-sheet){inset:0;width:min(460px,90vw);height:auto;max-height:90dvh;border-radius:28px}
+  html #sheet.fx-success .fx-success-view{min-height:400px;height:auto;padding:36px 24px}
 }
 .fx-app .expert-fab{position:absolute;z-index:5;right:12px;bottom:calc(150px + env(safe-area-inset-bottom))}

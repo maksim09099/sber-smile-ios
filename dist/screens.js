@@ -226,10 +226,17 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       row({tone: 'magenta', icon: 'people', title: 'Семейный стрик', sub: (s.family || []).length ? `${(s.family || []).length + 1} участн. · платит любой` : 'Добавьте близких', val: `${fam} ${dayWord(fam)}`, action: 'family'}) +
       row({tone: 'green', icon: 'chart', title: 'Умный бюджет', sub: delta !== null && delta < 0 ? `Потратили на ${Math.abs(delta)}% меньше, чем неделей раньше` : `${b.count} оплат · ${Math.max(0, Math.round(b.secondsSaved / 60))} мин у касс сэкономлено`, val: `${fmt(b.total)} ₽`, action: 'budget'});
   }
+  function desktopWeek() {
+    const start=weekStart(today());
+    const marks=markedDays();
+    return `<aside class="web-week"><h2>Серия недели</h2><div class="week-days">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((day,i)=>`<span class="${marks.has(start+i)?'marked':''}"><b>${marks.has(start+i)?'✓':'·'}</b>${day}</span>`).join('')}</div>
+      ${btn('streak','Моя серия · '+streak()+' '+dayWord(streak()),'fx-btn fx-btn-light')}</aside>`;
+  }
+
   function home() {
     const t = today(), {rows, extra} = dailyTasks(), L = ledger();
     const yesterday = L.filter(e => e.day === t - 1), earlier = yesterday.length ? yesterday : L.filter(e => e.day < t).slice(0, 3);
-    return `<section class="fx-screen">${heroHome()}
+    return `<section class="fx-screen">${heroHome()}${desktopWeek()}
       ${sheet('Задания дня', dayLabel('Сегодня') + rows.join('') + extra.map(ledgerRow).join('') +
         (earlier.length ? dayLabel(yesterday.length ? 'Вчера' : 'Раньше') + earlier.map(ledgerRow).join('') : '') + forYou(), 'tasksfilter')}
       ${btn('pay', 'Я оплатил улыбкой', 'fx-cta')}
@@ -407,7 +414,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   function tabbar(page) {
     const tabs = [['home', 'Главная', 'home'], ['quests', 'Задания', 'tasks'], ['smilepay', 'Улыбка', 'card'], ['collection', 'Бейджи', 'badge'], ['profile', 'Ещё', 'more']];
     const current = page === 'ranking' ? 'quests' : page;
-    return `<nav class="fx-tabbar" aria-label="Разделы Сбер Улыбки">${tabs.map(([id, label, icon]) => `<a href="#${id}"${current === id ? ' class="active" aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></a>`).join('')}</nav>`;
+    return `<nav class="fx-tabbar" aria-label="Разделы Сбер Улыбки"><a href="#sber" class="web-brand">${asterisk('#BEFF6C')}Сбер Улыбка</a>${tabs.map(([id, label, icon]) => `<a href="#${id}"${current === id ? ' class="active" aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></a>`).join('')}</nav>`;
   }
 
   function view(page, extra) {
