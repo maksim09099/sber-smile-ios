@@ -48,6 +48,7 @@
     <p class="muted" id="notify-status"></p>
   </section>
   <section><h2>Аккаунты</h2><table id="users"></table></section>
+  <section><h2>Рейтинг Якутска (общий для всех аккаунтов)</h2><table id="leaderboard"></table></section>
   <section><h2>Сессии (устройство и IP)</h2><table id="sessions"></table></section>
   <section><h2>Оплаты и решение антифрода</h2><table id="payments"></table></section>
   <section><h2>Уведомления</h2><table id="notifications"></table></section>
@@ -81,6 +82,7 @@ async function load() {
       .map(([t, n]) => `<div class="card"><b>${n}</b><span>${t}</span></div>`).join('');
     table($('#users'), [['Телефон', u => esc(u.phone)], ['Имя', u => esc(u.name)], ['Создан', u => dt(u.createdAt)], ['Последний вход', u => dt(u.lastLoginAt)], ['IP', u => esc(u.lastIp)],
       ['Биометрия', u => u.biometricsAt ? 'пройдена ' + dt(u.biometricsAt) : 'нет'], ['Оплат', u => u.payments], ['Сессий', u => u.sessions], ['«Вы рядом»', u => u.notifyGeo ? 'да' : 'нет']], d.users);
+    table($('#leaderboard'), [['Место', r => r.rank], ['Имя', r => esc(r.name)], ['Улыбок за 7 дней', r => r.smiles], ['Серия', r => r.streak + ' дн.'], ['', r => r.demo ? '<span class="tag streak">демо</span>' : '']], d.leaderboard || []);
     table($('#sessions'), [['Телефон', s => esc(s.phone)], ['IP', s => esc(s.ip)], ['Устройство', s => esc(s.device_id)], ['Браузер', s => esc(s.user_agent), true], ['Начало', s => dt(s.created_at)], ['Активность', s => dt(s.last_seen_at)], ['Статус', s => s.revoked_at ? 'завершена' : 'активна']], d.sessions);
     table($('#payments'), [['Время', p => dt(p.ts)], ['Телефон', p => esc(p.phone)], ['Точка', p => esc(p.partner)], ['Сумма', p => p.amount + ' ₽'],
       ['Антифрод', p => p.refunded ? '<span class="tag none">возврат</span>' : `<span class="tag ${esc(p.counted)}">${esc(p.rule)}</span>`], ['IP', p => esc(p.ip)]], d.payments);

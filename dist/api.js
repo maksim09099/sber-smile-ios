@@ -35,8 +35,8 @@ window.smileApi = (function api() {
 
   /* ---------- Вход: номер → код из СМС → сессия ---------- */
   const requestCode = phone => req('POST', '/api/auth/otp', { phone });
-  async function verify(phone, code, deviceId) {
-    const r = await req('POST', '/api/auth/verify', { phone, code, deviceId });
+  async function verify(phone, code, deviceId, name) {
+    const r = await req('POST', '/api/auth/verify', { phone, code, deviceId, name });
     session = { token: r.token, user: r.user };
     save();
     return r;
@@ -66,16 +66,17 @@ window.smileApi = (function api() {
 
   /* ---------- Уведомления: поток в открытое приложение ---------- */
   function closeStream() { clearTimeout(streamRetry); if (stream) stream.close(); stream = null; }
-  async function openStream(onNote) {
+  async function openStream(onNote, onEvent = () => {}) {
     closeStream();
     if (!session || !online || !window.EventSource) return;
     try {
       const { ticket } = await req('POST', '/api/stream/ticket', {});
       stream = new EventSource(`${base}/api/stream?ticket=${encodeURIComponent(ticket)}`);
       stream.addEventListener('notification', ev => { try { onNote(JSON.parse(ev.data)); } catch {} });
+      stream.addEventListener('leaderboard', () => onEvent('leaderboard'));  // кто-то заплатил — рейтинг изменился
       // Билет одноразовый: при обрыве берём новый.
-      stream.onerror = () => { closeStream(); streamRetry = setTimeout(() => openStream(onNote), 5000); };
-    } catch { streamRetry = setTimeout(() => openStream(onNote), 15000); }
+      stream.onerror = () => { closeStream(); streamRetry = setTimeout(() => openStream(onNote, onEvent), 5000); };
+    } catch { streamRetry = setTimeout(() => openStream(onNote, onEvent), 15000); }
   }
 
   /* ---------- Web Push: уведомления, когда приложение закрыто ---------- */
@@ -112,6 +113,8 @@ window.smileApi = (function api() {
     requestCode, verify, logout, me, sessions, deleteAccount, biometrics, sendPayment, refund, bulk, saveState,
     openStream, closeStream, enablePush, startGeo, stopGeo, sendGeo, setGeoConsent,
     catalog: () => req('GET', '/api/catalog'),
+    leaderboard: () => req('GET', '/api/leaderboard'),
+    setName: name => req('PATCH', '/api/me', { name }),
     notifications: () => req('GET', '/api/notifications'),
     testPush: () => req('POST', '/api/push/test', {})
   };

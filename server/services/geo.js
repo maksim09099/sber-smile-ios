@@ -3,7 +3,7 @@
  * Идёшь пешком мимо кофейни-партнёра — «Рядом кофейня, оплата улыбкой засчитается в серию».
  * Координаты музеев примерные (демо), партнёры — из общего каталога dist/offers.js. */
 'use strict';
-const catalog = require('../dist/offers.js');
+const catalog = require('../../dist/offers.js');
 
 const museums = [
   { id: 'museum-mammoth', name: 'Музей мамонта', lat: 62.0185, lon: 129.7055, radius: 350 },

@@ -369,7 +369,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       row({tone: 'green', icon: 'piggy', title: 'Куда направлять бонусы', sub: {savings: 'На накопительный счёт', charity: 'В благотворительный фонд'}[s.bonusTarget] || 'Игровой счёт', action: 'bonustarget'}) +
       row({tone: 'magenta', icon: 'heart', title: 'Семья', sub: (s.family || []).length ? `${s.family.length} участн. · общий стрик` : 'Общий стрик для близких', action: 'family'}) +
       row({tone: 'violet', icon: 'camera', title: 'Биометрия', sub: 'Пройти четыре движения заново', action: 'registration'}) +
-      row({tone: 'pink', icon: 'bell', title: 'Уведомления «рядом»', sub: s.geoNotify ? 'Включены · музеи и партнёры поблизости' : 'Подскажем, где рядом заплатить улыбкой', action: 'geonotify'}) +
+      row({tone: 'error', icon: 'bell', title: 'Уведомления «рядом»', sub: s.geoNotify ? 'Включены · музеи и партнёры поблизости' : 'Подскажем, где рядом заплатить улыбкой', action: 'geonotify'}) +
       row({tone: 'blue', icon: 'shield', title: 'Аккаунт и данные', sub: window.smileApi?.session ? 'Хранятся на сервере · сессии и IP' : 'Войти по номеру и хранить на сервере', action: 'account'}) +
       row({tone: 'info', icon: 'lock', title: 'Данные и камера', sub: 'Что хранится и где', action: 'privacy'}) +
       row({tone: 'green', icon: 'home', title: 'СберБанк Онлайн', sub: 'Кнопка Сбер Улыбки — под QR и «щитом»', action: 'gobank'}) +
@@ -474,6 +474,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     return `<section class="p-screen p-home">
       ${logo()}
       <h2 class="p-hello">${greeting()}, ${firstName()}</h2>
+      ${pStarter()}
       <button class="p-level" data-action="level">
         <small>ВАШ УРОВЕНЬ УЛЫБКИ</small><strong>${fmt(points)} XP</strong>
         <span class="p-level-pill">Уровень ${i + 1}</span>
@@ -483,10 +484,8 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       <div class="p-chips"><a class="p-chip light" href="#streak">${st} ${dayWord(st)} подряд</a><a class="p-chip teal" href="#freeze">${fz} ${plural(fz, 'заморозка', 'заморозки', 'заморозок')}</a></div>
       <h3 class="p-h3">Задания дня</h3>
       ${taskRows(['coffee', 'weekly', 'transport'])}
-      ${offer ? `<h3 class="p-h3">Для вас</h3>${prow({tone: 'orange', icon: 'gift', title: 'Давно не виделись', sub: escapeHTML(offer.title), val: 'Оффер'}, {action: 'pauseoffer'})}` : `<h3 class="p-h3">Для вас</h3>`}
-      ${prow({tone: 'pink', icon: 'people', title: 'Семейный стрик', sub: (s.family || []).length ? 'День засчитан, если платил кто-то из семьи' : 'Добавьте близких', val: `${fam} ${dayWord(fam)}`}, {action: 'family'})}
-      ${prow({tone: 'green', icon: 'chart', title: 'Умный бюджет', sub: `${b.count} оплат · ${Math.max(0, Math.round(b.secondsSaved / 60))} мин у касс сэкономлено`, val: `${fmt(b.total)} ₽`}, {action: 'budget'})}
-      ${prow({tone: 'blue', icon: 'doc', title: 'История оплат', sub: historySub()}, {href: 'txs', chevron: true})}
+      ${offer ? prow({tone: 'orange', icon: 'gift', title: 'Давно не виделись', sub: escapeHTML(offer.title), val: 'Оффер'}, {action: 'pauseoffer'}) : ''}
+      ${prow({tone: 'violet', icon: 'trophy', title: 'Рейтинг Якутска', sub: s.lb?.me ? `Вы на ${s.lb.me.rank}-м месте из ${s.lb.total}` : 'Соревнуйтесь с городом', val: s.lb?.me ? `#${s.lb.me.rank}` : ''}, {href: 'ranking', chevron: true})}
       ${btn('pay', 'Я оплатил улыбкой', 'p-cta')}
     </section>`;
   }
@@ -496,22 +495,15 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     const chosen = cashbackChosen().map(c => cashbackOptions().find(o => o[0] === c)?.[1]).filter(Boolean);
     const week = [
       prow(taskState('weekly'), {action: 'task', id: 'weekly'}),
-      prow({tone: 'orange', icon: 'flash', title: 'Серия 7 дней', sub: `Сейчас ${streak()} ${dayWord(streak())} · бейдж «Молния»`, val: '+250 XP'}, {href: 'streak'}),
-      prow({tone: 'green', icon: 'target', title: 'Цель недели', sub: s.goal ? `${goalDays()} из ${s.goal.target} дн.${goalDone() ? ' · выполнена' : ''}` : 'Выберите привычную покупку', val: '+150 XP'}, {action: 'goal'}),
-      prow({tone: 'teal', icon: 'heart', title: 'Вместе теплее', sub: 'Пригласите друга платить улыбкой', val: '+100 XP'}, {action: 'duo'})
+      prow({tone: 'orange', icon: 'flash', title: 'Серия 7 дней', sub: `Сейчас ${streak()} ${dayWord(streak())} · бейдж «Молния»`, val: '+250 XP'}, {href: 'streak'})
     ].join('');
     return `<section class="p-screen">
       <h1 class="p-title">Задания</h1><p class="p-sub">Маленькие шаги — большие награды</p>
       <div class="p-seg">${btn('questmode', 'Сегодня', mode === 'today' ? 'on' : '', 'data-id="today"')}${btn('questmode', 'На неделе', mode === 'week' ? 'on' : '', 'data-id="week"')}</div>
-      <h3 class="p-h3">Твой следующий шаг</h3>
       ${mode === 'today' ? taskRows(['coffee', 'weekly', 'transport']) + prow({tone: 'lime', icon: 'flash', title: 'Бонус дня', sub: bonus ? 'Получен · заходите завтра' : 'Энергия за ежедневный вход', val: bonus ? `${ic('check', 'p-done')}+10 XP` : '+10 XP'}, {action: 'dailybonus', cls: bonus ? 'done' : ''}) : week}
-      ${pcard('<strong>Твоя улыбка — это привычка</strong><p>Оплачивай каждый день, чтобы сохранить серию и получить бейдж.</p>', 'p-habit')}
-      <a class="p-btn" href="#smilepay">Перейти к оплате улыбкой</a>
-      <h3 class="p-h3">Кэшбэк и друзья</h3>
+      <h3 class="p-h3">Ещё награды</h3>
       ${prow({tone: 'orange', icon: 'percent', title: '4 категории кэшбэка на месяц', sub: escapeHTML(chosen.join(', ')), val: 'до 10%'}, {action: 'cashback'})}
-      ${prow({tone: 'pink', icon: 'people', title: 'Семейный стрик', sub: 'День засчитан, если платил кто-то из семьи', val: `${features.familyStreak(s.events, today())} дн.`}, {action: 'family'})}
-      ${prow({tone: 'violet', icon: 'trophy', title: 'Рейтинг города', sub: 'Статус «Надёжный гражданин»'}, {href: 'ranking', chevron: true})}
-      ${prow({tone: 'yellow', icon: 'game', title: 'Северные пары', sub: 'Мини-игра после трёх дней с оплатой', val: '+50 XP'}, {action: 'gameinfo'})}
+      ${prow({tone: 'violet', icon: 'trophy', title: 'Рейтинг Якутска', sub: s.lb?.me ? `Вы на ${s.lb.me.rank}-м месте` : 'Соревнуйтесь с городом'}, {href: 'ranking', chevron: true})}
     </section>`;
   }
   // Кадр 5 — Оплата улыбкой (вкладка «Улыбка») + карта точек, госплатежи, привилегии
@@ -520,19 +512,21 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     return `<section class="p-screen">
       <h1 class="p-title">Оплата улыбкой</h1><p class="p-sub">Карта и телефон могут отдохнуть</p>
       <button class="p-bigface" data-action="pay" aria-label="Оплатить улыбкой">${mascot()}</button>
-      <h3 class="p-h3">Улыбнись терминалу</h3>
-      <ol class="p-steps"><li>Выбери оплату улыбкой на терминале</li><li>Посмотри в камеру</li><li>Подтверди, что оплата прошла</li></ol>
       ${btn('pay', 'Я оплатил улыбкой', 'p-btn')}
       <h3 class="p-h3">Где платить улыбкой</h3>
-      <p class="p-note">Кэшбэк улыбкой — до ${Math.max(...cashbackOptions().filter(o => cashbackChosen().includes(o[0])).map(o => o[2]))}% в выбранных категориях. Картой — 1%.</p>
       <div id="live-map" class="p-map" aria-label="Карта терминалов с оплатой улыбкой, Якутск"></div>
-      ${partners.map(p => prow({tone: cashbackRate(p.category) > 1 ? 'green' : 'grey', icon: TASKS[p.category]?.icon || 'pin', title: escapeHTML(p.name), sub: catalog.categories[p.category], val: `${cashbackRate(p.category)}%`}, {action: 'partner', id: p.id})).join('')}
-      ${btn('addplace', 'Отметить своё место', 'p-btn p-btn-light')}
-      <h3 class="p-h3">Госуслуги и ЖКХ</h3>
-      ${gos.map(([id, title, sub, sum]) => prow({tone: 'green', icon: 'bank', title, sub: `${sub} · госбонус +70 XP`, val: `${fmt(sum)} ₽`}, {action: 'gospay', id})).join('')}
-      <h3 class="p-h3" id="privileges">Привилегии Smile Pay</h3>
-      ${PRIVILEGES.map(([id, icon, tone, title, sub, , need]) => prow({tone: lv >= need ? 'teal' : 'grey', icon: lv >= need ? icon : 'lock', title, sub: lv >= need ? sub : `Откроется на уровне «${levels[need]}»`}, {action: 'privilege', id, chevron: true})).join('')}
+      ${partners.filter(p => cashbackRate(p.category) > 1).slice(0, 4).map(p => prow({tone: cashbackRate(p.category) > 1 ? 'green' : 'grey', icon: TASKS[p.category]?.icon || 'pin', title: escapeHTML(p.name), sub: catalog.categories[p.category], val: `${cashbackRate(p.category)}%`}, {action: 'partner', id: p.id})).join('')}
+      <h3 class="p-h3" id="privileges">Ещё улыбкой</h3>
+      ${prow({tone: 'green', icon: 'bank', title: 'Госуслуги и ЖКХ', sub: 'Подтверждать платежи улыбкой'}, {action: 'gosall', chevron: true})}
+      ${prow({tone: 'teal', icon: 'shield', title: 'Привилегии', sub: `Открыто ${PRIVILEGES.filter(p => lv >= p[6]).length} из ${PRIVILEGES.length}`}, {action: 'privall', chevron: true})}
     </section>`;
+  }
+  function gosList() {
+    return (window.smileGosList || []).map(([id, title, sub, sum]) => prow({tone: 'green', icon: 'bank', title, sub, val: `${fmt(sum)} ₽`}, {action: 'gospay', id})).join('');
+  }
+  function privList() {
+    const lv = levelIndex();
+    return PRIVILEGES.map(([id, icon, tone, title, sub, , need]) => prow({tone: lv >= need ? 'teal' : 'grey', icon: lv >= need ? icon : 'lock', title, sub: lv >= need ? sub : `С уровня «${levels[need]}»`}, {action: 'privilege', id, chevron: true})).join('');
   }
   // Кадр 7 — Твоя серия
   function pStreak() {
@@ -581,12 +575,12 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       <h1 class="p-title">Профиль</h1>
       <div class="p-user"><span class="p-avatar">${escapeHTML((s.nickname || 'И').slice(0, 1))}</span><span><strong>${escapeHTML(s.nickname || 'Иван Иванов')}</strong><small>Уровень ${levelIndex() + 1} · Сбер ID</small></span></div>
       ${prow({tone: 'blue', icon: 'call', title: escapeHTML(s.phone || '+7 900 000-00-00'), sub: 'Телефон · Сбер ID'}, {action: 'editname'})}
-      ${prow({tone: 'teal', icon: 'mail', title: escapeHTML(s.email || 'Добавить почту'), sub: 'Эл. почта'}, {action: 'editname'})}
       ${prow({tone: 'green', icon: 'doc', title: 'История оплат', sub: historySub()}, {href: 'txs', chevron: true})}
       ${prow({tone: 'yellow', icon: 'level', title: 'Мой уровень'}, {action: 'level', chevron: true})}
-      ${prow({tone: 'pink', icon: 'bell', title: 'Уведомления'}, {action: 'updates'})}
-      ${prow({tone: 'violet', icon: 'question', title: 'Как это работает'}, {action: 'help'})}
-      ${prow({tone: 'orange', icon: 'settings', title: 'Настройки', sub: 'Простой режим, семья, режим эксперта'}, {action: 'settings', chevron: true})}
+      ${prow({tone: 'blue', icon: 'chart', title: 'Умный бюджет'}, {action: 'budget', chevron: true})}
+      ${prow({tone: 'pink', icon: 'people', title: 'Семья'}, {action: 'family', chevron: true})}
+      ${prow({tone: 'violet', icon: 'question', title: 'Как это работает'}, {action: 'help', chevron: true})}
+      ${prow({tone: 'orange', icon: 'settings', title: 'Настройки'}, {action: 'settings', chevron: true})}
       ${prow({tone: 'red', icon: 'logout', title: 'Выйти'}, {action: 'logout', cls: 'danger'})}
     </section>`;
   }
@@ -630,24 +624,44 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       <a class="p-btn" href="#home">На главную</a>
     </section>`;
   }
-  // Кадр 6 — Улыбка засчитана
+  /* Экран результата оплаты. Две разные вещи — отдельно, чтобы не путать:
+   * 1) оплата прошла (деньги списаны) — всегда зелёная галочка, сумма, место, время;
+   * 2) награда Сбер Улыбки — засчитано в опыт и серию, только в серию или не засчитано и почему. */
+  const RULE_TEXT = {
+    min_amount: 'Покупки дешевле 100 ₽ продлевают серию, но опыт не дают.',
+    split_purchase: 'Две оплаты в одной точке за 10 минут считаются одной покупкой — награду уже дали за первую.',
+    daily_cap: 'Сегодня уже 5 зачётных оплат — это дневной лимит.',
+    velocity: 'Оплаты в разных городах слишком быстро друг за другом — награда на проверке.',
+    family_card: 'Этой картой сегодня уже платил другой член семьи.',
+    refund: 'Покупка возвращена — награда отменена.'
+  };
+  const cashbackOf = e => e.category === 'utilities' ? 0 : Math.round(e.amount * cashbackRate(e.category) / 100);
+  const monthCashback = () => paidEvents().filter(e => !e.refunded && e.day > today() - 30).reduce((t, e) => t + cashbackOf(e), 0);
+  function rewardOf(event, gain, earned) {
+    const st = streak(), counted = event.refunded ? 'none' : (event.counted || 'full');
+    const badge = earned.find(e => e.key.startsWith('streak-')), task = earned.find(e => !e.key.startsWith('streak-'));
+    const why = escapeHTML(RULE_TEXT[event.rule] || event.reason || '');
+    if (counted === 'full' && gain > 0) return {cls: 'ok', icon: 'star', head: `+${gain} XP · серия ${st} ${dayWord(st)}`,
+      text: badge ? `Новый бейдж «${escapeHTML(badge.sub.replace(/^Бейдж «|»$/g, ''))}»` : task ? `Задание «${escapeHTML(task.title)}» выполнено` : 'Опыт начислен'};
+    if (counted === 'full') return {cls: 'ok', icon: 'check', head: `Серия продлена: ${st} ${dayWord(st)}`, text: 'Опыт за эту категорию сегодня уже получен. Новое задание — завтра.'};
+    if (counted === 'streak') return {cls: 'part', icon: 'flash', head: `Серия продлена: ${st} ${dayWord(st)}`, text: `Опыт не начислен. ${why}`};
+    return {cls: 'no', icon: 'shield', head: 'Не засчитано в серию и опыт', text: `${why} Деньги списаны как обычно — это касается только награды.`};
+  }
   function pSuccess({event, gain, earned = []}, title) {
     if (state().simpleMode) return pSimpleSuccess(event, title);
-    const st = streak(), badge = earned.find(e => e.key.startsWith('streak-')), task = earned.find(e => !e.key.startsWith('streak-'));
-    const counted = event.counted || 'full';
-    const head = title || (counted === 'none' ? 'Оплата прошла' : counted === 'streak' ? 'Серия продлена' : 'Улыбка засчитана!');
-    const text = counted === 'none' ? escapeHTML(event.reason || 'Оплата не засчитана в прогресс.')
-      : badge ? `Серия ${st} ${dayWord(st)}.<br>Новый бейдж «${badge.sub.replace(/^Бейдж «|»$/g, '')}»`
-      : task ? `Серия ${st} ${dayWord(st)}.<br>Задание «${task.title}» выполнено`
-      : counted === 'streak' ? `Серия ${st} ${dayWord(st)}.<br>${escapeHTML(event.reason || '')}`
-      : `Серия ${st} ${dayWord(st)}.<br>Задание по этой категории сегодня уже засчитано`;
-    return `<section class="p-success">
-      ${tag(counted === 'none' ? 'ОПЛАТА НЕ ЗАСЧИТАНА' : 'СЕРИЯ ПРОДОЛЖАЕТСЯ')}
-      <div class="p-plus ${counted === 'none' ? 'off' : ''}" aria-hidden="true"></div>
-      <h2 id="sheet-title">${head}</h2>
-      <p>${text}</p>
-      ${counted === 'full' && gain > 0 ? btn('claim', `Забрать +${gain} XP`, 'p-btn', `data-id="${gain}"`) : btn('close', 'Понятно', 'p-btn')}
-      <small>Улыбайся чаще — награды уже рядом</small>
+    const r = rewardOf(event, gain, earned);
+    const when = new Intl.DateTimeFormat('ru-RU', {hour: '2-digit', minute: '2-digit'}).format(new Date(event.ts || Date.now()));
+    return `<section class="p-result">
+      <div class="p-result-ok" aria-hidden="true">${ic('check')}</div>
+      <h2 id="sheet-title">${title || 'Оплата прошла'}</h2>
+      <p class="p-result-sum">−${fmt(event.amount)} ₽</p>
+      <p class="p-result-where">${escapeHTML(event.partner || '')} · ${when}</p>
+      ${cashbackOf(event) ? `<span class="p-result-cb">Кэшбэк +${fmt(cashbackOf(event))} ₽ · ${cashbackRate(event.category)}%</span>` : ''}
+      <div class="p-reward ${r.cls}">
+        <i class="p-reward-ic">${ic(r.icon)}</i>
+        <div><small>Награда Сбер Улыбки</small><strong>${r.head}</strong><span>${r.text}</span></div>
+      </div>
+      ${r.cls === 'ok' && gain > 0 ? btn('claim', `Забрать +${gain} XP`, 'p-btn', `data-id="${gain}"`) : btn('close', 'Готово', 'p-btn')}
     </section>`;
   }
 
@@ -694,27 +708,103 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     return `<section class="p-screen p-simple">
       <h1 class="p-simple-hello">${greeting()},<br>${firstName()}!</h1>
       <div class="p-simple-status ${paidToday ? 'ok' : ''}">
+        <i class="p-simple-status-ic">${ic(paidToday ? 'check' : 'calendar')}</i>
         <strong>${paidToday ? 'Сегодня вы уже платили улыбкой' : 'Сегодня оплат улыбкой ещё не было'}</strong>
         <span>${st ? `Вы платите улыбкой ${st} ${dayWord(st)} подряд` : 'Заплатите улыбкой — начнётся серия'}</span>
       </div>
       ${btn('pay', `${ic('face')}<span>Оплатить улыбкой</span>`, 'p-simple-pay')}
+      <div class="p-simple-cb"><small>Кэшбэк за 30 дней</small><b>${fmt(monthCashback())} ₽</b><span>Начисляется сам — ничего нажимать не нужно</span></div>
+      <h3 class="p-simple-h">Где платить рядом</h3>
+      ${catalog.partners.filter(p => p.id.startsWith('ykt-') && cashbackRate(p.category) > 1).slice(0, 3)
+        .map(p => prow({tone: 'green', icon: TASKS[p.category]?.icon || 'pin', title: escapeHTML(p.name), sub: catalog.categories[p.category], val: `${cashbackRate(p.category)}%`}, {action: 'partner', id: p.id})).join('')}
+      <a class="p-simple-map" href="#smilepay">${ic('map')}Показать все на карте</a>
       <div class="p-simple-tiles">
-        <a class="p-simple-tile" href="#txs">${ic('doc')}<span>История оплат</span></a>
-        <a class="p-simple-tile" href="#smilepay">${ic('map')}<span>Где платить улыбкой</span></a>
-        <button class="p-simple-tile" data-action="speak">${ic('headset')}<span>Прочитать вслух</span></button>
-        <a class="p-simple-tile" href="tel:900">${ic('call')}<span>Позвонить в банк: 900</span></a>
+        <a class="p-simple-tile" href="#txs"><i class="p-ava green">${ic('doc')}</i><span>История оплат</span></a>
+        <button class="p-simple-tile" data-action="speak"><i class="p-ava violet">${ic('headset')}</i><span>Прочитать вслух</span></button>
       </div>
+      <a class="p-simple-call" href="tel:900"><i class="p-ava blue">${ic('call')}</i><span>Позвонить в банк: <b>900</b></span></a>
       ${last ? `<p class="p-simple-last">Последняя оплата: ${escapeHTML(last.partner)}, ${fmt(last.amount)} ₽</p>` : ''}
       ${btn('togglesimple', 'Перейти в обычный режим', 'p-simple-off')}
     </section>`;
   }
   function pSimpleSuccess(event, title) {
-    const st = streak(), ok = event.counted !== 'none';
-    return `<section class="p-success p-simple-done">
-      <div class="p-simple-check ${ok ? '' : 'off'}" aria-hidden="true">${ic('check')}</div>
+    const st = streak(), counted = event.refunded ? 'none' : (event.counted || 'full');
+    const r = counted === 'none'
+      ? {cls: 'no', icon: 'shield', head: 'В серию не засчитано', text: `${escapeHTML(RULE_TEXT[event.rule] || event.reason || '')} Деньги списаны как обычно.`}
+      : {cls: 'ok', icon: 'check', head: 'Засчитано в серию', text: `Вы платите улыбкой ${st} ${dayWord(st)} подряд.`};
+    return `<section class="p-result p-result-simple">
+      <div class="p-result-ok" aria-hidden="true">${ic('check')}</div>
       <h2 id="sheet-title">${title || 'Оплата прошла'}</h2>
-      <p>${ok ? `Спасибо! Вы платите улыбкой ${st} ${dayWord(st)} подряд.` : 'Оплата прошла, но в серию она не засчитана.'}</p>
+      <p class="p-result-sum">−${fmt(event.amount)} ₽</p>
+      <p class="p-result-where">${escapeHTML(event.partner || '')}</p>
+      ${cashbackOf(event) ? `<span class="p-result-cb">Кэшбэк +${fmt(cashbackOf(event))} ₽</span>` : ''}
+      <div class="p-reward ${r.cls}"><i class="p-reward-ic">${ic(r.icon)}</i><div><strong>${r.head}</strong><span>${r.text}</span></div></div>
       ${btn('close', 'Хорошо', 'p-btn')}
+    </section>`;
+  }
+
+  /* ---------- Рейтинг Якутска: общий для всех аккаунтов, с сервера, обновляется вживую ---------- */
+  function pRanking() {
+    const s = state(), lb = s.lb, api = window.smileApi;
+    if (!api?.session || !lb) return `<section class="p-screen">${back()}<h1 class="p-title">Рейтинг Якутска</h1>
+      <p class="p-sub">${api?.online ? (api.session ? 'Загружаем рейтинг…' : 'Войдите по номеру — и вы появитесь в рейтинге города') : 'Рейтинг работает с сервером: запустите npm start'}</p>
+      ${api?.online && !api.session ? btn('serverlogin', 'Войти по номеру', 'p-btn') : ''}</section>`;
+    const me = lb.me, tones = ['yellow', 'blue', 'pink', 'teal', 'orange', 'violet'];
+    return `<section class="p-screen p-rank">
+      ${back()}
+      <h1 class="p-title">Рейтинг Якутска</h1>
+      <p class="p-sub">Улыбки за 7 дней · обновляется вживую</p>
+      ${me ? `<div class="p-rank-me"><small>Ваше место</small><b>${me.rank}</b><span>из ${lb.total} · ${me.smiles} ${plural(me.smiles, 'улыбка', 'улыбки', 'улыбок')} · серия ${me.streak} ${dayWord(me.streak)}</span></div>` : ''}
+      <h3 class="p-h3">Лига улыбок</h3>
+      ${lb.top.map(r => prow({tone: r.me ? 'green' : tones[r.rank % tones.length], icon: r.rank <= 3 ? 'trophy' : 'people', title: `${r.rank}. ${escapeHTML(r.name)}${r.me ? ' · вы' : ''}`,
+        sub: `Серия ${r.streak} ${dayWord(r.streak)}${r.demo ? ' · демо' : ''}`, val: `${r.smiles}`}, {cls: r.me ? 'me' : ''})).join('')}
+      <p class="p-note">Очки — оплаты улыбкой за неделю, прошедшие антифрод на сервере. Покупки дешевле 100 ₽ и дробление чека в рейтинг не идут.</p>
+      ${prow({tone: 'violet', icon: 'shield', title: 'Надёжный гражданин', sub: 'Уровень «Айсберг» или серия 14 дней'}, {action: 'privilege', id: 'citizen', chevron: true})}
+    </section>`;
+  }
+
+  /* ---------- Понятно с первого захода ---------- */
+  // Чек-лист «Первые шаги» на главной: шаги отмечаются сами, когда человек их делает.
+  function starterSteps() {
+    const s = state(), seen = s.seen || {}, paid = s.events.some(e => e.ts && (e.member || 'me') === 'me');
+    return [['Пройти биометрию', true, ''], ['Посмотреть, где платить улыбкой', !!seen.smilepay, 'href:smilepay'],
+      ['Оплатить улыбкой на кассе', paid, 'action:pay'], ['Узнать свой уровень и опыт', !!seen.level, 'action:level'],
+      ['Найти себя в рейтинге Якутска', !!seen.ranking, 'href:ranking']];
+  }
+  function pStarter() {
+    const s = state(); if (s.starterHidden || s.simpleMode) return '';
+    const steps = starterSteps(), done = steps.filter(x => x[1]).length;
+    if (done === steps.length) return '';
+    return `<button class="p-start-mini" data-action="starter"><span><strong>Первые шаги</strong><small>${done} из ${steps.length}</small></span><i class="p-start-bar"><em style="width:${Math.round(done * 100 / steps.length)}%"></em></i>${ic('chev-right', 'p-chev')}</button>`;
+  }
+  function starterList() {
+    const steps = starterSteps(), done = steps.filter(x => x[1]).length;
+    return `<div class="p-start"><i class="p-start-bar"><em style="width:${Math.round(done * 100 / steps.length)}%"></em></i>
+      ${steps.map(([t, ok, target]) => {
+        const inner = `<i class="p-start-check${ok ? ' on' : ''}">${ok ? ic('check') : ''}</i><span>${t}</span>${ok ? '' : ic('chev-right', 'p-chev')}`;
+        if (ok || !target) return `<div class="p-start-row done">${inner}</div>`;
+        const [k, v] = target.split(':');
+        return k === 'href' ? `<a class="p-start-row" href="#${v}">${inner}</a>` : `<button class="p-start-row" data-action="${v}">${inner}</button>`;
+      }).join('')}
+      ${btn('help', 'Как это работает', 'p-start-link')}${btn('starterhide', 'Скрыть с главной', 'p-start-link muted')}
+    </div>`;
+  }
+  // Тур «Как это работает»: три карточки при первом входе, потом — из профиля и «Первых шагов».
+  const TOUR = [
+    {icon: 'face', tone: 'green', title: 'Платите улыбкой', text: 'На кассе выберите оплату улыбкой и посмотрите в камеру терминала. Карта и телефон не нужны.', note: 'Где принимают — вкладка «Улыбка», там карта точек.'},
+    {icon: 'flash', tone: 'yellow', title: 'Копите опыт и серию', text: 'Каждая оплата — это опыт (XP) и ещё один день серии. Задания дня дают больше опыта, бейджи — за 3, 7, 14 и 30 дней подряд.', note: 'Пропустили день — заморозка сохранит серию.'},
+    {icon: 'trophy', tone: 'violet', title: 'Получайте пользу', text: 'Кэшбэк улыбкой до 10% вместо 1% картой, рейтинг Якутска и привилегии: рассрочка 0%, быстрая поддержка, госбонусы.', note: 'Антифрод следит, чтобы награды были честными.'}
+  ];
+  function tour(i = 0) {
+    const t = TOUR[i] || TOUR[0], last = i >= TOUR.length - 1;
+    return `<section class="p-tour">
+      <div class="p-tour-art"><i class="p-ava ${t.tone}">${ic(t.icon)}</i></div>
+      <small class="p-tour-step">Шаг ${i + 1} из ${TOUR.length}</small>
+      <h2 id="sheet-title">${t.title}</h2>
+      <p>${t.text}</p><p class="p-tour-note">${t.note}</p>
+      <div class="p-tour-dots">${TOUR.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('')}</div>
+      ${last ? btn('tourdone', 'Начать', 'p-btn') : btn('tournext', 'Далее', 'p-btn', `data-id="${i + 1}"`)}
+      ${last ? '' : btn('tourdone', 'Пропустить', 'p-link')}
     </section>`;
   }
 
@@ -727,10 +817,10 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
 
   function view(page, extra) {
     const pages = {welcome: pWelcome, phone: () => pPhone(extra || ''), home: state().simpleMode ? pSimpleHome : pHome, txs: pHistory, quests: pQuests, smilepay: pSmilePay, collection: pBadges,
-      profile: pProfile, ranking, streak: pStreak, freeze: pFreeze, frozen: pFrozen, task: () => pTask(extra)};
+      profile: pProfile, ranking: pRanking, streak: pStreak, freeze: pFreeze, frozen: pFrozen, task: () => pTask(extra)};
     return (pages[page] || pHome)();
   }
   const BADGE_INFO = ['Первая оплата улыбкой в городе.', 'Серия из 7 дней с оплатой улыбкой. +250 XP.', 'Оплата улыбкой в кофейне-партнёре.', 'Оплаты улыбкой в 5 разных местах города.', 'Серия из 3 дней подряд. +100 XP.', 'Серия из 14 дней подряд. +500 XP и новый лёд.'];
-  return {view, tabbar, phoneText, success: pSuccess, privilege, cashbackSheet, cashbackChosen, settingsSheet, levelSheet, asterisk, ic, row,
+  return {view, tabbar, tour, starterList, gosList, privList, phoneText, success: pSuccess, privilege, cashbackSheet, cashbackChosen, settingsSheet, levelSheet, asterisk, ic, row,
     sticker, awards, filters, balance: xp, xp, name, days, streak, levelName, fmt, freezesLeft, ledger, TASKS, TASK_INFO, BADGE_INFO, cashbackRate};
 };

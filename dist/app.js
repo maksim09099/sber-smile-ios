@@ -160,7 +160,7 @@
   const bank=window.makeBankScreens({getState:()=>state,today,icon,btn,sticker:screens.sticker,escapeHTML,fmt:screens.fmt,features,catalog,streak:()=>screens.streak(),levelName:screens.levelName,xp:()=>screens.xp()});
   window.smileGosList = bank.gosList;
   const bankViews={sber:bank.sber,savings:bank.savings,payments:bank.payments,history:bank.history,bank:bankPage};
-  let renderedPage = null;
+  let renderedPage = null, lastLbPage = null;
   // Сбер Улыбка — мини-приложение внутри банка: свои экраны и своё нижнее меню по макетам Figma.
   const isMini = page => smilePages.has(page) || introPages.has(page);
   function currentPage(){
@@ -179,7 +179,8 @@
     const mini=isMini(page);
     document.documentElement.classList.toggle('simple-mode',!!state.simpleMode);
     document.documentElement.classList.toggle('fx-mode',mini);
-    const fab=state.expert?btn('expert','Эксперт','expert-fab'):'';
+    // Кнопка «Эксперт» — только внутри Сбер Улыбки: на входе она закрывала клавиатуру номера.
+    const fab=state.expert&&smilePages.has(page)?btn('expert','Эксперт','expert-fab'):'';
     if(mini){
       const prev=main.querySelector('.fx-scroll'),keep=page===renderedPage&&prev?prev.scrollTop:0;
       main.innerHTML=`<article class="fx-app fx-page-${page}" data-page="${page}"><div class="fx-scroll ${page===renderedPage?'':'view-enter'}">${screens.view(page,page==='task'?currentTask:phoneDigits)}</div>${smilePages.has(page)?screens.tabbar(page):''}${fab}</article>`;
@@ -192,8 +193,13 @@
         <div class="phone-scroll ${page===renderedPage?'':'view-enter'}">${bankViews[page]()}</div>${fab}</article>`;
     }
     renderedPage=page;
+    // Отмечаем пройденные «Первые шаги» и показываем тур при первом заходе на главную.
+    if(['smilepay','ranking','txs'].includes(page)&&!state.seen?.[page]){state.seen={...state.seen,[page]:true};persist();}
+    if(page==='home')maybeTour();
     if(page==='smilepay')mountMap();
     if(page==='sber'||page==='home')maybePauseOffer();
+    if(page==='ranking'&&page!==lastLbPage)loadLeaderboard();
+    lastLbPage=page;
     // Открыли раздел Сбер Улыбки (вкладка «Улыбка», ссылка), а вход ещё не подтверждён — просим улыбнуться.
     if(askFace){askFace=false;if(!modal.open)setTimeout(faceLogin,0);}
   }
@@ -235,15 +241,19 @@
     show('Код из СМС',`<p class="muted">Отправили код на ${escapeHTML(state.phone)}</p>
       <form id="otp-form" class="otp-form"><label class="form-label" for="otp">Код</label>
       <input id="otp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required value="${r.devCode||''}">
+      <label class="form-label" for="otp-name">Как вас зовут (видно в рейтинге города)</label>
+      <input id="otp-name" name="name" maxlength="40" autocomplete="given-name" placeholder="Например, Алина" value="${escapeHTML(state.nickname||'')}">
       <p class="small-note" id="otp-status" role="status">${r.devCode?'Демо: СМС-шлюза в прототипе нет, поэтому сервер вернул код — он уже подставлен.':'Введите код из прошлого СМС или запросите новый через 30 секунд.'}</p>
       <button class="p-btn">Подтвердить</button></form>`);
   }
-  async function verifyCode(code){
+  async function verifyCode(code,name){
     const status=$('#otp-status');
     try{
-      const r=await api.verify(state.phone,code,state.device);
+      const r=await api.verify(state.phone,code,state.device,name);
       state.loggedIn=true;
       await syncAfterLogin();
+      if(name){state.nickname=name;if(!r.isNew)api.setName(name).catch(()=>{});}
+      else if(r.user?.name&&!state.nickname)state.nickname=r.user.name;
       persist();
       if(state.entered){close();render();}
       else registration('enter');  // дальше обязательная биометрия
@@ -281,8 +291,20 @@
     }catch{}
     startServices();
   }
+  // Рейтинг Якутска с сервера: общий для всех аккаунтов.
+  let lbAt=0;
+  async function loadLeaderboard(force){
+    if(!api.online||(!force&&Date.now()-lbAt<1500))return;
+    lbAt=Date.now();
+    try{state.lb=await api.leaderboard();if(!modal.open&&['ranking','home','quests'].includes(currentPage()))render();}catch{}
+  }
+  function maybeTour(){
+    if(state.tourDone||!state.entered||state.simpleMode)return;
+    setTimeout(()=>{if(!modal.open&&!state.tourDone&&currentPage()==='home')show(null,screens.tour(0));},600);
+  }
   function startServices(){
-    api.openStream(showPush);
+    api.openStream(showPush,ev=>{if(ev==='leaderboard')loadLeaderboard(true);});
+    loadLeaderboard(true);
     if(state.geoNotify)api.startGeo();
   }
   // Оплата уходит на сервер; решение антифрода сервера главное.
@@ -295,6 +317,7 @@
       Object.assign(e,{counted:r.payment.counted,rule:r.payment.rule,reason:r.payment.reason,synced:true});
       persist();
       if(changed&&!modal.open)render();
+      loadLeaderboard(true);
     }).catch(()=>{});
   }
   // Уведомление в открытом приложении — баннер сверху, как пуш на телефоне. Свёрнуто — системное уведомление.
@@ -342,7 +365,7 @@
       ${screens.row({tone:'violet',icon:'face',title:'Биометрия',sub:me.user.biometricsAt?'Пройдена '+when(me.user.biometricsAt)+' · снимков лица на сервере нет':'Не пройдена'})}
       </div><h3 class="group-title">Где выполнен вход</h3><div class="fx-rows">
       ${list.map(x=>screens.row({tone:'grey',icon:'lock',title:(x.current?'Это устройство':'Другое устройство')+' · IP '+escapeHTML(x.ip||'—'),sub:'Активность: '+when(x.lastSeenAt)})).join('')}
-      </div>${btn('testpush','Проверить уведомление','p-btn p-btn-light')}${btn('deleteacc','Удалить мои данные с сервера','textbtn danger')}`);
+      </div>${btn('testpush','Проверить уведомление','p-btn p-btn-light')}${btn('switchaccount','Выйти и войти в другой аккаунт','p-btn p-btn-light')}${btn('deleteacc','Удалить мои данные с сервера','textbtn danger')}`);
   }
   async function museumScenario(){
     await api.ready;
@@ -467,7 +490,7 @@
   function seedDemo() {
     const ready = new URLSearchParams(location.search).get('demo') === 'ready';  // ?demo=ready — без онбординга, для скриншотов
     unlocked = ready;
-    state = {...fresh(), loggedIn: true, entered: ready, nickname: 'Алина', facePractice: ready, preferredCard: 'Карта Сбера', ageGroup: '30-44',
+    state = {...fresh(), loggedIn: true, entered: ready, tourDone: ready, starterHidden: ready, nickname: 'Алина', facePractice: ready, preferredCard: 'Карта Сбера', ageGroup: '30-44',
       phone: '+7 900 123-45-67', email: 'alina@sber.id', bonusDays: [calendarDay() - 1],
       family: [{id: 'mom', name: 'Мама', relation: 'Родитель', sameCard: false}, {id: 'kid', name: 'Тимур', relation: 'Ребёнок', sameCard: true}]};
     const plan = [[-6,'ykt-coffee-07',280,'me',9],[-5,'ykt-shop-03',1240,'me',18],[-4,'ykt-coffee-12',310,'me',8],[-4,'ykt-food-05',450,'mom',13],
@@ -577,7 +600,7 @@
       <div class="rules-grid"><span>Мин. сумма для заданий</span><b>${r.minAmount} ₽</b><span>Окно дробления</span><b>${r.splitWindowMin} мин</b><span>Зачётных оплат в день</span><b>${r.dailyCap}</b><span>Макс. скорость</span><b>${r.maxSpeedKmh} км/ч</b></div>
       <h3 class="group-title">Сценарии</h3><div class="scenario-grid">${btn('scen-small','Покупка 50 ₽','chip-btn')}${btn('scen-split','Дробление чека','chip-btn')}${btn('scen-teleport','«Телепорт» в Москву','chip-btn')}${btn('scen-refund','Возврат последней','chip-btn')}${btn('scen-museum','Мимо музея → пуш','chip-btn')}${btn('time-day','+1 день','chip-btn')}${btn('time-pause','Пауза 4 дня','chip-btn')}</div>
       <h3 class="group-title">Журнал антифрода</h3>${log.length ? `<div class="fraud-log">${log.map(e => `<div><i class="verdict ${e.refunded ? 'none' : e.counted}">${e.refunded ? 'Возврат' : features.ruleNames[e.rule]}</i><span>${escapeHTML(e.partner)} · ${screens.fmt(e.amount)} ₽</span></div>`).join('')}</div>` : '<p class="small-note">Оплат пока нет.</p>'}
-      <p class="small-note">Сдвиг времени: ${state.dayOffset || 0} дн. ${btn('reset','Сбросить демо-данные','textbtn')}</p>`);
+      <p class="small-note">Сдвиг времени: ${state.dayOffset || 0} дн. ${btn('reset','Сбросить демо-данные','textbtn')}</p>${btn('expertoff','Скрыть кнопку «Эксперт»','p-btn p-btn-light')}`);
   }
   function scenario(kind) {
     const ykt = catalog.partners.find(p => p.id === 'ykt-coffee-07');
@@ -644,7 +667,7 @@
     }
     if (form.id === 'otp-form') {
       e.preventDefault();
-      verifyCode(String(new FormData(form).get('code') || '').trim());
+      verifyCode(String(new FormData(form).get('code') || '').trim(), String(new FormData(form).get('name') || '').trim());
       return;
     }
     if (form.id === 'pin-login') {
@@ -772,6 +795,8 @@
   }
   modal.addEventListener('close', () => {
     if (modal.open) return;
+    if ($('#sheet-body .p-tour')) { state.tourDone = true; persist(); }  // закрыли тур крестиком — больше не показываем
+    else setTimeout(() => { if (currentPage() === 'home') maybeTour(); }, 0);
     leaveRegistration();
     modal.classList.remove('fx-success');
     game = null;
@@ -910,8 +935,14 @@
         notify('Личная цель сохранена');
         break;
       case 'help':
-        help();
+        show(null, screens.tour(0));
         break;
+      case 'tournext': show(null, screens.tour(Number(id) || 0)); break;
+      case 'starter': show('Первые шаги', screens.starterList()); break;
+      case 'gosall': show('Госуслуги и ЖКХ', `<p class="muted">Подтверждайте платежи улыбкой вместо СМС — это засчитается в серию.</p><div class="fx-rows">${screens.gosList()}</div>`); break;
+      case 'privall': show('Привилегии', `<div class="fx-rows">${screens.privList()}</div>`); break;
+      case 'tourdone': state.tourDone = true; persist(); close(); render(); break;
+      case 'starterhide': state.starterHidden = true; persist(); close(); render(); notify('«Первые шаги» скрыты. Тур — в профиле: «Как это работает»'); break;
       case 'registration':
         registration();
         break;
@@ -1036,6 +1067,7 @@
       case 'privilege':{const p=screens.privilege(id);if(p)show(p.title,p.html);break}
       case 'partner': partnerSheet(id); break;
       case 'level':
+        if(!state.seen?.level){state.seen={...state.seen,level:true};persist();render();}
         show('Мой уровень',screens.levelSheet());break;
       case 'settings':
         show('Настройки',`<div class="fx-rows">${screens.settingsSheet()}</div>`);break;
@@ -1135,6 +1167,8 @@
       case 'deleteacc': show('Удалить данные с сервера?', `<p>Удалим аккаунт, историю оплат, прогресс и подписки на уведомления. Отменить нельзя.</p>${btn('deleteaccok','Удалить','p-btn')}${btn('close','Отмена','p-btn p-btn-light')}`); break;
       case 'deleteaccok': api.deleteAccount().then(() => { state = fresh(); persist(); close(); nav('sber'); notify('Данные удалены с сервера'); }).catch(err => notify(err.message)); break;
       case 'speak': speakStatus(); break;
+      case 'expertoff': state.expert=false; persist(); close(); render(); notify('Кнопка «Эксперт» скрыта. Вернуть: Профиль → Настройки → Режим эксперта'); break;
+      case 'switchaccount': api.logout().then(()=>{state=fresh();unlocked=false;phoneDigits='';persist();close();nav('welcome');notify('Вы вышли из аккаунта. Войдите другим номером');}); break;
       case 'time-day':
         state.dayOffset = (state.dayOffset || 0) + 1; persist(); close(); render(); notify('Наступил следующий день'); break;
       case 'time-pause':

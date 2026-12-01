@@ -106,7 +106,11 @@ const SCHEMA = [
      user_agent TEXT,
      details TEXT
    );
-   CREATE INDEX audit_ts ON audit_log(ts);`
+   CREATE INDEX audit_ts ON audit_log(ts);`,
+  // 2 — рейтинг города: демо-соперники и город пользователя
+  `ALTER TABLE users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE users ADD COLUMN city TEXT NOT NULL DEFAULT 'Якутск';
+   CREATE INDEX payments_ts ON payments(ts);`
 ];
 
 function open(file) {

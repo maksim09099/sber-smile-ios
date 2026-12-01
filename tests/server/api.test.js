@@ -6,8 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { createApp } = require('../../server/app');
-const push = require('../../server/push');
-const geo = require('../../server/geo');
+const push = require('../../server/services/push');
+const geo = require('../../server/services/geo');
 
 const DAY = 86400000, MIN = 60000;
 const pushed = [];  // запросы к push-сервису (подменённый fetch)
@@ -15,7 +15,7 @@ let app, base, n = 0;
 
 test.before(async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'smilepay-'));
-  app = createApp({ dataDir, adminToken: 'test-admin-token', log: () => {},
+  app = createApp({ dataDir, adminToken: 'test-admin-token', log: () => {}, demoRivals: false,
     fetchImpl: async (url, init) => { pushed.push({ url, init }); return { status: 201 }; } });
   await new Promise(r => app.server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
