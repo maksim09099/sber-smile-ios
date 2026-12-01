@@ -578,7 +578,8 @@
     modal.classList.add('registration-sheet');
     stopRegistration = window.mountFaceLogin($('#face-login'), {
       allowSkip: !!state.expert,
-      onSuccess: ({skipped}) => finishLogin(skipped ? 'skip' : 'smile')
+      onSuccess: ({skipped}) => finishLogin(skipped ? 'skip' : 'smile'),
+      onRegister: () => registration('enter')  // повторная регистрация: снова 4 поворота головы
     });
   }
   // Биометрия обязательна при первом входе в Сбер Улыбку: без неё главная не открывается.
