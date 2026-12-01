@@ -239,7 +239,8 @@
     const p = state.places.find(x => x.id === selected);
     liveMap = L.map(el, {
       scrollWheelZoom: false,
-      zoomControl: false
+      zoomControl: false,
+      attributionControl: false  // подпись Leaflet и OSM на карте не показываем; источник указан в README
     }).setView(p ? [p.lat, p.lon] : [62.0302, 129.7310], p ? 15 : 14);
     const offlinePane = liveMap.createPane('city-streets');
     offlinePane.style.zIndex = '175';
