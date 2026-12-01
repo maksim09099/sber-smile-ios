@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Сбер Улыбка — сервер</title>
+<style>
+  :root { --ink: #0A0F14; --muted: #66707a; --line: #e3e8e2; --bg: #F1FBF0; --green: #00B24B; --red: #d33; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; gap: 16px; padding: 18px 28px; background: var(--ink); color: #fff; }
+  header h1 { margin: 0; font-size: 18px; }
+  header small { color: #9aa5ad; }
+  main { padding: 20px 28px 60px; max-width: 1400px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: #fff; border-radius: 14px; padding: 14px 16px; }
+  .card b { display: block; font-size: 28px; }
+  .card span { color: var(--muted); }
+  section { background: #fff; border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; overflow-x: auto; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.wrap { white-space: normal; min-width: 240px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #e9f7ea; }
+  .tag.none { background: #fde7e7; } .tag.streak { background: #fff3cf; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, button { font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); }
+  button { background: var(--ink); color: #fff; border: 0; cursor: pointer; }
+  #login { max-width: 420px; margin: 80px auto; background: #fff; padding: 24px; border-radius: 16px; }
+  #err { color: var(--red); }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<header><h1>Сбер Улыбка · сервер</h1><small id="updated"></small></header>
+<div id="login" hidden>
+  <h2>Ключ администратора</h2>
+  <p class="muted">Ключ печатается в консоли при запуске сервера и лежит в server/data/admin-token.txt.</p>
+  <form id="login-form"><input id="token" placeholder="Ключ" autocomplete="off" required style="flex:1"><button>Войти</button></form>
+  <p id="err"></p>
+</div>
+<main id="app" hidden>
+  <div class="cards" id="cards"></div>
+  <section><h2>Отправить уведомление всем</h2>
+    <form id="notify"><input name="title" placeholder="Заголовок" required maxlength="80"><input name="body" placeholder="Текст" required maxlength="240" style="flex:1"><button>Отправить</button></form>
+    <p class="muted" id="notify-status"></p>
+  </section>
+  <section><h2>Аккаунты</h2><table id="users"></table></section>
+  <section><h2>Сессии (устройство и IP)</h2><table id="sessions"></table></section>
+  <section><h2>Оплаты и решение антифрода</h2><table id="payments"></table></section>
+  <section><h2>Уведомления</h2><table id="notifications"></table></section>
+  <section><h2>Журнал действий</h2><table id="audit"></table></section>
+</main>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '—').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const dt = t => t ? new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+let token = sessionStorage.getItem('adminToken') || '';
+if (location.hash.length > 1) { token = decodeURIComponent(location.hash.slice(1)); sessionStorage.setItem('adminToken', token); history.replaceState(null, '', location.pathname); }
+
+function table(el, cols, rows) {
+  el.innerHTML = `<tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr>` +
+    (rows.length ? rows.map(r => `<tr>${cols.map(c => `<td${c[2] ? ' class="wrap"' : ''}>${c[1](r)}</td>`).join('')}</tr>`).join('') : `<tr><td class="muted" colspan="${cols.length}">Пока пусто</td></tr>`);
+}
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'X-Admin-Token': token, 'Content-Type': 'application/json' } });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error(data.message), { status: res.status });
+  return data;
+}
+async function load() {
+  try {
+    const d = await api('/api/admin/overview');
+    $('#login').hidden = true; $('#app').hidden = false;
+    $('#updated').textContent = 'обновлено ' + dt(Date.now()) + ' · каждые 5 секунд';
+    const c = d.counts;
+    $('#cards').innerHTML = [['Аккаунтов', c.users], ['Активных сессий', c.sessions], ['Оплат', c.payments], ['Уведомлений', c.notifications], ['Подписок на пуши', c.pushSubscriptions]]
+      .map(([t, n]) => `<div class="card"><b>${n}</b><span>${t}</span></div>`).join('');
+    table($('#users'), [['Телефон', u => esc(u.phone)], ['Имя', u => esc(u.name)], ['Создан', u => dt(u.createdAt)], ['Последний вход', u => dt(u.lastLoginAt)], ['IP', u => esc(u.lastIp)],
+      ['Биометрия', u => u.biometricsAt ? 'пройдена ' + dt(u.biometricsAt) : 'нет'], ['Оплат', u => u.payments], ['Сессий', u => u.sessions], ['«Вы рядом»', u => u.notifyGeo ? 'да' : 'нет']], d.users);
+    table($('#sessions'), [['Телефон', s => esc(s.phone)], ['IP', s => esc(s.ip)], ['Устройство', s => esc(s.device_id)], ['Браузер', s => esc(s.user_agent), true], ['Начало', s => dt(s.created_at)], ['Активность', s => dt(s.last_seen_at)], ['Статус', s => s.revoked_at ? 'завершена' : 'активна']], d.sessions);
+    table($('#payments'), [['Время', p => dt(p.ts)], ['Телефон', p => esc(p.phone)], ['Точка', p => esc(p.partner)], ['Сумма', p => p.amount + ' ₽'],
+      ['Антифрод', p => p.refunded ? '<span class="tag none">возврат</span>' : `<span class="tag ${esc(p.counted)}">${esc(p.rule)}</span>`], ['IP', p => esc(p.ip)]], d.payments);
+    table($('#notifications'), [['Время', n => dt(n.created_at)], ['Телефон', n => esc(n.phone)], ['Тип', n => esc(n.kind)], ['Текст', n => esc(n.title), true], ['В приложение', n => n.via_stream], ['Пуш', n => n.via_push]], d.notifications);
+    table($('#audit'), [['Время', a => dt(a.ts)], ['Действие', a => esc(a.action)], ['Телефон', a => esc(a.phone)], ['IP', a => esc(a.ip)], ['Детали', a => esc(a.details), true]], d.audit);
+  } catch (err) {
+    if (err.status === 401) { $('#app').hidden = true; $('#login').hidden = false; $('#err').textContent = token ? 'Неверный ключ' : ''; }
+  }
+}
+$('#login-form').addEventListener('submit', e => { e.preventDefault(); token = $('#token').value.trim(); sessionStorage.setItem('adminToken', token); load(); });
+$('#notify').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try { const r = await api('/api/admin/notify', { method: 'POST', body: JSON.stringify({ title: f.get('title'), body: f.get('body') }) }); $('#notify-status').textContent = `Отправлено: ${r.sent}`; e.target.reset(); load(); }
+  catch (err) { $('#notify-status').textContent = err.message; }
+});
+load();
+setInterval(() => { if (!$('#app').hidden) load(); }, 5000);
+</script>
+</body>
+</html>
