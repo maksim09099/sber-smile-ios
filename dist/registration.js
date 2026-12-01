@@ -75,9 +75,9 @@ window.mountRegistration = function mountRegistration(root,officialUrl,onComplet
     progress(step,step===4?'✓':(['←','→','↓','↑'][step]||'◎'));
     if(step===4){
       stopCapture();stage.dataset.phase='done';status.textContent='Завершено';
-      message('Все движения выполнены','Камера выключена. Для регистрации биометрии в банке перейди к официальной инструкции.');
+      message('Биометрия готова','Все четыре движения выполнены, камера выключена. Теперь входить и платить можно улыбкой.');
       note.textContent='';
-      actions.innerHTML=`<a class="primary" href="${officialUrl}" target="_blank" rel="noopener">Инструкция Сбера</a>`+button('exit','Готово');
+      actions.innerHTML=button('exit','Продолжить','primary')+`<a class="textbtn" href="${officialUrl}" target="_blank" rel="noopener">Как сдать биометрию в Сбере</a>`;
       say('done');onComplete?.();return;
     }
     if(step===-1){
