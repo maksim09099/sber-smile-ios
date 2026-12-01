@@ -1,0 +1,134 @@
+/* База данных Сбер Улыбки: SQLite, встроенная в Node.js (node:sqlite), файл server/data/smilepay.db.
+ * Что храним: аккаунты, коды входа, сессии с IP, оплаты с решением антифрода, прогресс,
+ * подписки на пуши, отправленные уведомления, журнал действий.
+ * Чего не храним: фото и видео лица. От биометрии остаются только отметка и время. */
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const SCHEMA = [
+  // 1 — начальная схема
+  `CREATE TABLE users (
+     id TEXT PRIMARY KEY,
+     phone TEXT NOT NULL UNIQUE,            -- +7XXXXXXXXXX
+     name TEXT,
+     created_at INTEGER NOT NULL,
+     last_login_at INTEGER,
+     last_ip TEXT,
+     biometrics_at INTEGER,                 -- когда пройдена биометрия (4 поворота головы)
+     biometrics_method TEXT,
+     notify_geo INTEGER NOT NULL DEFAULT 0, -- согласие на уведомления «вы рядом»
+     state_json TEXT,                       -- настройки и прогресс мини-приложения (без оплат)
+     state_updated_at INTEGER
+   );
+   CREATE TABLE otp_codes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     phone TEXT NOT NULL,
+     code_hash TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     used_at INTEGER,
+     ip TEXT
+   );
+   CREATE INDEX otp_phone ON otp_codes(phone, created_at);
+   CREATE TABLE sessions (
+     id TEXT PRIMARY KEY,
+     token_hash TEXT NOT NULL UNIQUE,
+     user_id TEXT NOT NULL REFERENCES users(id),
+     device_id TEXT,
+     ip TEXT,
+     user_agent TEXT,
+     created_at INTEGER NOT NULL,
+     last_seen_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL,
+     revoked_at INTEGER
+   );
+   CREATE INDEX sessions_user ON sessions(user_id);
+   CREATE TABLE payments (
+     user_id TEXT NOT NULL REFERENCES users(id),
+     id TEXT NOT NULL,
+     ts INTEGER NOT NULL,
+     day INTEGER NOT NULL,
+     amount INTEGER NOT NULL,
+     terminal_id TEXT NOT NULL,
+     partner TEXT NOT NULL,
+     category TEXT NOT NULL,
+     kind TEXT,
+     lat REAL, lon REAL,
+     member TEXT NOT NULL DEFAULT 'me',
+     card TEXT,
+     counted TEXT NOT NULL,                  -- full | streak | none — решение антифрода на сервере
+     rule TEXT NOT NULL,
+     reason TEXT,
+     refunded INTEGER NOT NULL DEFAULT 0,
+     received_at INTEGER NOT NULL,
+     ip TEXT,
+     PRIMARY KEY (user_id, id)
+   );
+   CREATE INDEX payments_user_ts ON payments(user_id, ts);
+   CREATE TABLE push_subscriptions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id TEXT NOT NULL REFERENCES users(id),
+     endpoint TEXT NOT NULL UNIQUE,
+     p256dh TEXT NOT NULL,
+     auth TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     last_ok_at INTEGER,
+     failures INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE TABLE notifications (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id TEXT NOT NULL REFERENCES users(id),
+     kind TEXT NOT NULL,                     -- geo_museum | geo_partner | system
+     poi_id TEXT,
+     title TEXT NOT NULL,
+     body TEXT NOT NULL,
+     url TEXT,
+     created_at INTEGER NOT NULL,
+     via_stream INTEGER NOT NULL DEFAULT 0,  -- доставлено в открытое приложение
+     via_push INTEGER NOT NULL DEFAULT 0,    -- доставлено web push
+     read_at INTEGER
+   );
+   CREATE INDEX notifications_user ON notifications(user_id, created_at);
+   CREATE TABLE geo_last (
+     user_id TEXT PRIMARY KEY REFERENCES users(id),
+     lat REAL NOT NULL, lon REAL NOT NULL,
+     ts INTEGER NOT NULL
+   );
+   CREATE TABLE audit_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     ts INTEGER NOT NULL,
+     action TEXT NOT NULL,
+     user_id TEXT,
+     ip TEXT,
+     user_agent TEXT,
+     details TEXT
+   );
+   CREATE INDEX audit_ts ON audit_log(ts);`
+];
+
+function open(file) {
+  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
+  db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)');
+  const row = db.prepare("SELECT value FROM meta WHERE key = 'schema'").get();
+  let version = row ? Number(row.value) : 0;
+  while (version < SCHEMA.length) {
+    db.exec('BEGIN');
+    try {
+      db.exec(SCHEMA[version]);
+      version++;
+      db.prepare("INSERT INTO meta (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(version));
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+  return db;
+}
+
+module.exports = { open };

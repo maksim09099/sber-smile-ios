@@ -68,7 +68,7 @@
   // Нижнее меню повторяет СберБанк Онлайн: Smile Pay — третья вкладка, а не отдельное приложение.
   const tabs = [['sber','Главный','home'],['savings','Накопления','chart'],['smile','Улыбка','smile'],['payments','Платежи','arrow'],['history','История','clock']];
   // Сбер Улыбка — мини-приложение с нижним меню из макета Figma: Главная, Задания, Улыбка, Бейджи, Ещё.
-  const smilePages = new Set(['home','quests','smilepay','collection','profile','ranking','streak','freeze','frozen','task']);
+  const smilePages = new Set(['home','quests','smilepay','collection','profile','ranking','streak','freeze','frozen','task','txs']);
   const introPages = new Set(['welcome','phone']);
   const routes = new Set([...tabs.map(t=>t[0]), ...smilePages, ...introPages, 'bank']);
   // Старые адреса из прошлых версий прототипа ведут на новые экраны.
@@ -76,6 +76,7 @@
   const key = 'polarx.smile.route.2';
   const DAY = 86400000;
   const features = window.smileFeatures, catalog = window.smileCatalog;
+  const api = window.smileApi;  // сервер Сбер Улыбки (api.js); без сервера всё работает на устройстве
   function calendarDay() {
     const date = new Date();
     return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY;
@@ -99,6 +100,7 @@
   function persist() {
     try {
       localStorage.setItem(key, JSON.stringify(state));
+      api?.saveState(state);  // настройки и прогресс — копия на сервере
     } catch {
       notify('Прогресс сохранится, пока открыта эта вкладка.');
     }
@@ -212,12 +214,159 @@
     updatePhone();
   }
   // После номера — обязательная биометрия: без неё Сбер Улыбка не открывается.
-  function phoneNext(){
+  async function phoneNext(){
     if(phoneDigits&&phoneDigits.length!==10)return;
     state.phone='+7 '+screens.phoneText(phoneDigits||'9000000000');  // пусто — демонстрационный номер из макета
+    if(await api.ready)return askCode();
     state.loggedIn=true;
     persist();
     registration('enter');
+  }
+
+  /* ---------- Сервер: код из СМС, синхронизация, уведомления ---------- */
+  // Шаг «Код из СМС»: сервер создаёт аккаунт при первом входе. СМС-шлюза в прототипе нет — демо-код подставляется.
+  async function askCode(){
+    let r;
+    try{r=await api.requestCode(state.phone);}
+    catch(err){
+      if(err.code!=='too_soon')return notify(err.message);
+      r={resendIn:err.data?.retryAfter};  // прошлый код ещё действует
+    }
+    show('Код из СМС',`<p class="muted">Отправили код на ${escapeHTML(state.phone)}</p>
+      <form id="otp-form" class="otp-form"><label class="form-label" for="otp">Код</label>
+      <input id="otp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required value="${r.devCode||''}">
+      <p class="small-note" id="otp-status" role="status">${r.devCode?'Демо: СМС-шлюза в прототипе нет, поэтому сервер вернул код — он уже подставлен.':'Введите код из прошлого СМС или запросите новый через 30 секунд.'}</p>
+      <button class="p-btn">Подтвердить</button></form>`);
+  }
+  async function verifyCode(code){
+    const status=$('#otp-status');
+    try{
+      const r=await api.verify(state.phone,code,state.device);
+      state.loggedIn=true;
+      await syncAfterLogin();
+      persist();
+      if(state.entered){close();render();}
+      else registration('enter');  // дальше обязательная биометрия
+      notify(r.isNew?'Аккаунт создан — данные хранятся на сервере':'С возвращением! Данные загружены с сервера');
+    }catch(err){
+      if(status)status.textContent=err.message+(err.data?.attemptsLeft!=null?` · осталось попыток: ${err.data.attemptsLeft}`:'');
+    }
+  }
+  const fromServer=p=>({...p,placeKey:p.category==='utilities'?null:String(p.partner).toLocaleLowerCase('ru-RU'),source:'terminal',synced:true});
+  function applyServer(list){
+    const byId=new Map(list.map(p=>[p.id,p]));
+    for(const e of state.events){
+      const p=byId.get(e.id);
+      if(p)Object.assign(e,{counted:p.counted,rule:p.rule,reason:p.reason,refunded:p.refunded,synced:true});
+    }
+  }
+  // После входа: забираем с сервера оплаты и прогресс (новое устройство), отправляем то, что было сделано без сети.
+  async function syncAfterLogin(){
+    if(!api.session)return;
+    try{
+      const me=await api.me();
+      const freshDevice=!state.events.some(e=>e.ts)&&!state.nickname;
+      if(me.state&&freshDevice){
+        const {events,entered,loggedIn,device,expert,dayOffset,...rest}=me.state;
+        Object.assign(state,rest);
+      }
+      const local=new Set(state.events.map(e=>e.id));
+      applyServer(me.payments);
+      for(const p of me.payments)if(!local.has(p.id))state.events.push(fromServer(p));
+      const unsent=state.events.filter(e=>e.ts&&!e.synced&&e.terminalId);
+      if(unsent.length)applyServer((await api.bulk(unsent)).payments);
+      state.events.sort((a,b)=>(a.ts||0)-(b.ts||0));
+      persist();
+      if(!modal.open)render();
+    }catch{}
+    startServices();
+  }
+  function startServices(){
+    api.openStream(showPush);
+    if(state.geoNotify)api.startGeo();
+  }
+  // Оплата уходит на сервер; решение антифрода сервера главное.
+  function pushPayment(event){
+    if(!api.session||!api.online)return;
+    api.sendPayment(event).then(r=>{
+      const e=state.events.find(x=>x.id===event.id);
+      if(!e)return;
+      const changed=e.counted!==r.payment.counted;
+      Object.assign(e,{counted:r.payment.counted,rule:r.payment.rule,reason:r.payment.reason,synced:true});
+      persist();
+      if(changed&&!modal.open)render();
+    }).catch(()=>{});
+  }
+  // Уведомление в открытом приложении — баннер сверху, как пуш на телефоне. Свёрнуто — системное уведомление.
+  const shownPush=new Set();
+  function showPush(n){
+    if(!n||shownPush.has(n.id))return;
+    shownPush.add(n.id);
+    if(document.hidden&&'Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker)
+      navigator.serviceWorker.ready.then(r=>r.showNotification(n.title,{body:n.body,icon:'icons/icon-192.png',tag:'smile-'+n.id,data:{url:n.url||'#home'}})).catch(()=>{});
+    const el=document.createElement('button');
+    el.className='push-banner';
+    el.type='button';
+    el.innerHTML=`<span class="push-app">${screens.ic('face')}Сбер Улыбка · сейчас</span><strong>${escapeHTML(n.title)}</strong><span>${escapeHTML(n.body)}</span>`;
+    el.addEventListener('click',()=>{el.remove();if(n.url)location.hash=n.url;});
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),7000);
+  }
+  async function toggleGeo(){
+    await api.ready;
+    if(!api.online)return notify('Сервер недоступен: подсказки «рядом» работают только с ним');
+    if(!api.session)return accountSheet();
+    const on=!state.geoNotify;
+    try{await api.setGeoConsent(on);}catch(err){return notify(err.message);}
+    state.geoNotify=on;
+    persist();
+    if(on){
+      const p=await api.enablePush();
+      api.startGeo();
+      notify(p==='subscribed'?'Включено: пришлём уведомление, когда будете рядом':'Включено: подсказки придут в приложении');
+    }else{api.stopGeo();notify('Подсказки «рядом» выключены');}
+    show('Настройки',`<div class="fx-rows">${screens.settingsSheet()}</div>`);
+  }
+  // «Аккаунт и данные»: что хранится на сервере, активные сессии с IP, удаление данных.
+  async function accountSheet(){
+    await api.ready;
+    if(!api.online)return show('Аккаунт и данные','<p>Сервер сейчас недоступен. Данные хранятся на этом устройстве, а оплаты уйдут на сервер при подключении.</p>'+btn('close','Понятно','p-btn'));
+    if(!api.session)return show('Аккаунт и данные',`<p>Войдите по номеру — тогда аккаунт, история оплат и прогресс будут храниться на сервере и не потеряются при смене телефона.</p>${btn('serverlogin','Войти по номеру','p-btn')}`);
+    let list=[],me=null;
+    try{[list,me]=await Promise.all([api.sessions().then(r=>r.sessions),api.me()]);}catch(err){return notify(err.message);}
+    const waiting=state.events.filter(e=>e.ts&&!e.synced).length;
+    const when=t=>t?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(t)):'—';
+    show('Аккаунт и данные',`<div class="fx-rows">
+      ${screens.row({tone:'blue',icon:'call',title:escapeHTML(me.user.phone),sub:'Аккаунт на сервере с '+when(me.user.createdAt)})}
+      ${screens.row({tone:'green',icon:'doc',title:'История оплат',sub:`На сервере: ${me.payments.length}${waiting?` · ждут отправки: ${waiting}`:' · всё отправлено'}`,href:'txs'})}
+      ${screens.row({tone:'violet',icon:'face',title:'Биометрия',sub:me.user.biometricsAt?'Пройдена '+when(me.user.biometricsAt)+' · снимков лица на сервере нет':'Не пройдена'})}
+      </div><h3 class="group-title">Где выполнен вход</h3><div class="fx-rows">
+      ${list.map(x=>screens.row({tone:'grey',icon:'lock',title:(x.current?'Это устройство':'Другое устройство')+' · IP '+escapeHTML(x.ip||'—'),sub:'Активность: '+when(x.lastSeenAt)})).join('')}
+      </div>${btn('testpush','Проверить уведомление','p-btn p-btn-light')}${btn('deleteacc','Удалить мои данные с сервера','textbtn danger')}`);
+  }
+  async function museumScenario(){
+    await api.ready;
+    if(!api.online)return notify('Сценарий работает с сервером: запустите npm start');
+    if(!api.session)return accountSheet();
+    try{
+      if(!state.geoNotify){await api.setGeoConsent(true);state.geoNotify=true;persist();}
+      const {museums}=await api.catalog();
+      const m=museums[(state.museumDemo=((state.museumDemo||0)+1))%museums.length];
+      persist();
+      const r=await api.sendGeo(m.lat+0.0006,m.lon,12);  // 12 м/с ≈ 43 км/ч — «проезжали мимо»
+      close();
+      if(r.nudge)setTimeout(()=>showPush(r.nudge),400);  // поток доставит раньше; повтор отсеется по id
+      else notify({cooldown:`Про «${r.poi}» уже напоминали сегодня — сервер не повторяет`,daily_limit:'Лимит: не больше 3 подсказок «рядом» в день',nothing_near:'Рядом ничего нет',no_consent:'Нет согласия на подсказки'}[r.reason]||'Без уведомления');
+    }catch(err){notify(err.message);}
+  }
+  // Простой режим: озвучить главное на экране.
+  function speakStatus(){
+    if(!('speechSynthesis' in window))return notify('Озвучка недоступна в этом браузере');
+    const text=[...main.querySelectorAll('.p-simple-hello,.p-simple-status,.p-simple-last')].map(x=>x.textContent.replace(/\s+/g,' ').trim()).join('. ');
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='ru-RU';u.rate=.9;
+    speechSynthesis.speak(u);
   }
   function bankPage(){
     return `<section><h1 class="screen-title">Способы оплаты</h1><div class="bank-wallet"><small>СберБанк Онлайн · концепт</small><h2>Кошелёк</h2><div><a href="#smile">${icon('scan')}Оплата улыбкой</a><a href="${qrInfo}" target="_blank" rel="noopener">${icon('qr')}По QR</a></div></div><div class="menu-group">${btn('opensetup',icon('camera')+' Регистрация биометрии','menu-row')}${btn('map',icon('map')+' Места на карте','menu-row')}</div></section>`;
@@ -342,6 +491,7 @@
     if (completedGoal) state.earnedGoal = true;
     persist();
     render();
+    pushPayment(event);
     // Что именно принесла эта оплата: задание дня, бейдж серии — для экрана «Успех оплаты».
     const earned = screens.ledger().filter(e => !had.has(e.key + ':' + e.day));
     return {event, gain: screens.balance() - before, earned, completedGoal, first: first && event.counted === 'full' && member === 'me'};
@@ -400,6 +550,7 @@
   // «У меня уже есть биометрия»: вход по настоящей камере (лицо в кадре → улыбка) сразу на главную.
   function finishLogin(how) {
     unlocked = true;
+    if (how === 'smile') api.biometrics('smile-login');
     state.loggedIn = true;
     state.entered = true;
     state.facePractice = true;
@@ -424,7 +575,7 @@
     const log = state.events.filter(e => e.ts).slice(-6).reverse();
     show('Режим эксперта', `<p class="muted">Панель для жюри: как антифрод решает, засчитать ли оплату.</p>
       <div class="rules-grid"><span>Мин. сумма для заданий</span><b>${r.minAmount} ₽</b><span>Окно дробления</span><b>${r.splitWindowMin} мин</b><span>Зачётных оплат в день</span><b>${r.dailyCap}</b><span>Макс. скорость</span><b>${r.maxSpeedKmh} км/ч</b></div>
-      <h3 class="group-title">Сценарии</h3><div class="scenario-grid">${btn('scen-small','Покупка 50 ₽','chip-btn')}${btn('scen-split','Дробление чека','chip-btn')}${btn('scen-teleport','«Телепорт» в Москву','chip-btn')}${btn('scen-refund','Возврат последней','chip-btn')}${btn('time-day','+1 день','chip-btn')}${btn('time-pause','Пауза 4 дня','chip-btn')}</div>
+      <h3 class="group-title">Сценарии</h3><div class="scenario-grid">${btn('scen-small','Покупка 50 ₽','chip-btn')}${btn('scen-split','Дробление чека','chip-btn')}${btn('scen-teleport','«Телепорт» в Москву','chip-btn')}${btn('scen-refund','Возврат последней','chip-btn')}${btn('scen-museum','Мимо музея → пуш','chip-btn')}${btn('time-day','+1 день','chip-btn')}${btn('time-pause','Пауза 4 дня','chip-btn')}</div>
       <h3 class="group-title">Журнал антифрода</h3>${log.length ? `<div class="fraud-log">${log.map(e => `<div><i class="verdict ${e.refunded ? 'none' : e.counted}">${e.refunded ? 'Возврат' : features.ruleNames[e.rule]}</i><span>${escapeHTML(e.partner)} · ${screens.fmt(e.amount)} ₽</span></div>`).join('')}</div>` : '<p class="small-note">Оплат пока нет.</p>'}
       <p class="small-note">Сдвиг времени: ${state.dayOffset || 0} дн. ${btn('reset','Сбросить демо-данные','textbtn')}</p>`);
   }
@@ -451,6 +602,7 @@
     const before = screens.balance();
     e.refunded = true; e.rule = 'refund'; e.reason = 'Покупка возвращена: награда за неё отменена.';
     persist(); render();
+    if (api.session && e.synced) api.refund(id).catch(() => {});
     show('Возврат покупки', `<p><i class="verdict none">Возврат</i> ${escapeHTML(e.partner)} · ${screens.fmt(e.amount)} ₽</p><p>${before - screens.balance() ? `Награда отменена: −${before - screens.balance()} XP.` : 'Эта покупка не давала опыта, прогресс не изменился.'}</p>${btn('close','Готово','primary block')}`);
   }
   function txDetail(id) {
@@ -488,6 +640,11 @@
     if (form.id === 'terminal') {
       e.preventDefault();
       pay(form);
+      return;
+    }
+    if (form.id === 'otp-form') {
+      e.preventDefault();
+      verifyCode(String(new FormData(form).get('code') || '').trim());
       return;
     }
     if (form.id === 'pin-login') {
@@ -590,6 +747,7 @@
     modal.classList.add('registration-sheet');
     stopRegistration = window.mountRegistration($('#registration-preview'), official, (result = {}) => {
       state.facePractice = true;
+      if (!result.skipped) api.biometrics('4-pose');  // на сервер — только отметка «пройдена», без снимков
       if (mode === 'enter') {
         state.entered = true;
         unlocked = true;
@@ -902,7 +1060,7 @@
       case 'scrollmap': document.getElementById('live-map')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'center'}); break;
       case 'scrollprivileges': document.getElementById('privileges')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'start'}); break;
       case 'privacy':
-        show('Данные и камера','<p>При открытии камеры браузер запрашивает разрешение. Подсказки работают на устройстве. Видео, звук с микрофона и координаты лица не сохраняются. При выходе камера выключается.</p><p class="small-note">Это самостоятельный хакатонный MVP. Зарегистрировать биометрию и привязать настоящую карту можно в Сбере.</p>'+btn('close','Понятно','primary block'));break;
+        show('Данные и камера','<p>При открытии камеры браузер запрашивает разрешение. Подсказки работают на устройстве. Видео, звук с микрофона и координаты лица не сохраняются. При выходе камера выключается.</p><p>На сервере Сбер Улыбки хранятся аккаунт (номер телефона), сессии входа с IP, история оплат с решением антифрода и прогресс. От биометрии — только отметка «пройдена». Геопозиция — только последняя и только с согласия. Удалить всё можно в «Аккаунт и данные».</p><p class="small-note">Это самостоятельный хакатонный MVP. Зарегистрировать биометрию и привязать настоящую карту можно в Сбере.</p>'+btn('close','Понятно','primary block'));break;
       case 'editname':
         show('Профиль',`<form id="profile-name"><label class="form-label" for="nickname">Как к вам обращаться?</label><input id="nickname" name="nickname" maxlength="22" value="${screens.name()}" required autocomplete="off"><label class="form-label" for="email">Эл. почта</label><input id="email" name="email" type="email" maxlength="60" value="${escapeHTML(state.email||'')}" autocomplete="off" placeholder="Необязательно"><p class="small-note">Телефон ${escapeHTML(state.phone||'')} привязан к Сбер ID и меняется в банке.</p><button class="primary block">Сохранить</button></form>`);break;
       case 'choosecard':
@@ -969,6 +1127,14 @@
       case 'scen-split': scenario('split'); break;
       case 'scen-teleport': scenario('teleport'); break;
       case 'scen-refund': scenario('refund'); break;
+      case 'scen-museum': museumScenario(); break;
+      case 'geonotify': toggleGeo(); break;
+      case 'account': accountSheet(); break;
+      case 'serverlogin': askCode(); break;
+      case 'testpush': api.testPush().then(r => { close(); showPush(r.notification); }).catch(err => notify(err.message)); break;
+      case 'deleteacc': show('Удалить данные с сервера?', `<p>Удалим аккаунт, историю оплат, прогресс и подписки на уведомления. Отменить нельзя.</p>${btn('deleteaccok','Удалить','p-btn')}${btn('close','Отмена','p-btn p-btn-light')}`); break;
+      case 'deleteaccok': api.deleteAccount().then(() => { state = fresh(); persist(); close(); nav('sber'); notify('Данные удалены с сервера'); }).catch(err => notify(err.message)); break;
+      case 'speak': speakStatus(); break;
       case 'time-day':
         state.dayOffset = (state.dayOffset || 0) + 1; persist(); close(); render(); notify('Наступил следующий день'); break;
       case 'time-pause':
@@ -977,7 +1143,7 @@
         show('Сбросить демо-данные?', `<p>Удалим оплаты, прогресс, семью и настройки на этом устройстве. Отменить нельзя.</p>${btn('resetconfirm','Сбросить','primary block')}${btn('close','Отмена','secondary block')}`);
         break;
       case 'resetconfirm':
-        state = {...fresh(), expert: true}; persist(); close(); nav('welcome'); notify('Демо-данные сброшены'); break;
+        api.logout(); state = {...fresh(), expert: true}; persist(); close(); nav('welcome'); notify('Демо-данные сброшены'); break;
       case 'duo':
         duo();
         break;
@@ -1025,6 +1191,8 @@
   if (params.has('expert')) { state.expert = true; history.replaceState(null, '', location.pathname + location.hash); }  // ?expert — режим эксперта сразу, для защиты
   persist();
   render();
+  // Есть сервер и сессия — подтягиваем данные и включаем уведомления.
+  api.ready.then(online => { if (online && api.session) syncAfterLogin(); });
   // PWA: установка на экран и работа без сети. В iOS-сборке (Capacitor) не нужен.
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

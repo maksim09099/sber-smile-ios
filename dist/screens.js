@@ -364,12 +364,14 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   function settingsSheet() {
     const s = state();
     const ages = {'18-29': 'до 30', '30-44': '30–44', '45-59': '45–59', '60+': '60 и старше'};
-    return row({tone: 'warning', icon: 'sun', title: 'Простой режим', sub: s.simpleMode ? 'Включён · крупный текст, меньше анимаций' : 'Крупный текст и меньше лишнего', action: 'togglesimple'}) +
+    return row({tone: 'warning', icon: 'sun', title: 'Простой режим', sub: s.simpleMode ? 'Включён · крупно, одна главная кнопка, озвучка' : 'Для старшего поколения: крупно и без лишнего', action: 'togglesimple'}) +
       row({tone: 'blue', icon: 'people', title: 'Возраст', sub: s.ageGroup ? ages[s.ageGroup] + ' · из профиля банка' : 'Для простого режима', action: 'agegroup'}) +
       row({tone: 'green', icon: 'piggy', title: 'Куда направлять бонусы', sub: {savings: 'На накопительный счёт', charity: 'В благотворительный фонд'}[s.bonusTarget] || 'Игровой счёт', action: 'bonustarget'}) +
       row({tone: 'magenta', icon: 'heart', title: 'Семья', sub: (s.family || []).length ? `${s.family.length} участн. · общий стрик` : 'Общий стрик для близких', action: 'family'}) +
       row({tone: 'violet', icon: 'camera', title: 'Биометрия', sub: 'Пройти четыре движения заново', action: 'registration'}) +
-      row({tone: 'info', icon: 'lock', title: 'Данные и камера', sub: 'Что хранится на устройстве', action: 'privacy'}) +
+      row({tone: 'pink', icon: 'bell', title: 'Уведомления «рядом»', sub: s.geoNotify ? 'Включены · музеи и партнёры поблизости' : 'Подскажем, где рядом заплатить улыбкой', action: 'geonotify'}) +
+      row({tone: 'blue', icon: 'shield', title: 'Аккаунт и данные', sub: window.smileApi?.session ? 'Хранятся на сервере · сессии и IP' : 'Войти по номеру и хранить на сервере', action: 'account'}) +
+      row({tone: 'info', icon: 'lock', title: 'Данные и камера', sub: 'Что хранится и где', action: 'privacy'}) +
       row({tone: 'green', icon: 'home', title: 'СберБанк Онлайн', sub: 'Кнопка Сбер Улыбки — под QR и «щитом»', action: 'gobank'}) +
       row({tone: 'orange', icon: 'shield', title: 'Режим эксперта', sub: s.expert ? 'Включён · антифрод и сценарии' : 'Для жюри: правила антифрода и сценарии', action: 'toggleexpert'});
   }
@@ -484,6 +486,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       ${offer ? `<h3 class="p-h3">Для вас</h3>${prow({tone: 'orange', icon: 'gift', title: 'Давно не виделись', sub: escapeHTML(offer.title), val: 'Оффер'}, {action: 'pauseoffer'})}` : `<h3 class="p-h3">Для вас</h3>`}
       ${prow({tone: 'pink', icon: 'people', title: 'Семейный стрик', sub: (s.family || []).length ? 'День засчитан, если платил кто-то из семьи' : 'Добавьте близких', val: `${fam} ${dayWord(fam)}`}, {action: 'family'})}
       ${prow({tone: 'green', icon: 'chart', title: 'Умный бюджет', sub: `${b.count} оплат · ${Math.max(0, Math.round(b.secondsSaved / 60))} мин у касс сэкономлено`, val: `${fmt(b.total)} ₽`}, {action: 'budget'})}
+      ${prow({tone: 'blue', icon: 'doc', title: 'История оплат', sub: historySub()}, {href: 'txs', chevron: true})}
       ${btn('pay', 'Я оплатил улыбкой', 'p-cta')}
     </section>`;
   }
@@ -579,6 +582,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       <div class="p-user"><span class="p-avatar">${escapeHTML((s.nickname || 'И').slice(0, 1))}</span><span><strong>${escapeHTML(s.nickname || 'Иван Иванов')}</strong><small>Уровень ${levelIndex() + 1} · Сбер ID</small></span></div>
       ${prow({tone: 'blue', icon: 'call', title: escapeHTML(s.phone || '+7 900 000-00-00'), sub: 'Телефон · Сбер ID'}, {action: 'editname'})}
       ${prow({tone: 'teal', icon: 'mail', title: escapeHTML(s.email || 'Добавить почту'), sub: 'Эл. почта'}, {action: 'editname'})}
+      ${prow({tone: 'green', icon: 'doc', title: 'История оплат', sub: historySub()}, {href: 'txs', chevron: true})}
       ${prow({tone: 'yellow', icon: 'level', title: 'Мой уровень'}, {action: 'level', chevron: true})}
       ${prow({tone: 'pink', icon: 'bell', title: 'Уведомления'}, {action: 'updates'})}
       ${prow({tone: 'violet', icon: 'question', title: 'Как это работает'}, {action: 'help'})}
@@ -628,6 +632,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   }
   // Кадр 6 — Улыбка засчитана
   function pSuccess({event, gain, earned = []}, title) {
+    if (state().simpleMode) return pSimpleSuccess(event, title);
     const st = streak(), badge = earned.find(e => e.key.startsWith('streak-')), task = earned.find(e => !e.key.startsWith('streak-'));
     const counted = event.counted || 'full';
     const head = title || (counted === 'none' ? 'Оплата прошла' : counted === 'streak' ? 'Серия продлена' : 'Улыбка засчитана!');
@@ -646,14 +651,82 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     </section>`;
   }
 
+
+  /* ---------- История оплат: каждая оплата сохраняется (на сервере, если он подключён) ---------- */
+  const paidEvents = () => state().events.filter(e => e.ts);
+  function historySub() {
+    const n = paidEvents().length, api = window.smileApi;
+    return `${n} ${plural(n, 'оплата', 'оплаты', 'оплат')} · ${api?.session ? 'на сервере' : 'на устройстве'}`;
+  }
+  const verdictOf = e => e.refunded ? ['none', 'Возврат'] : e.counted === 'full' ? ['full', 'Засчитано'] : e.counted === 'streak' ? ['streak', 'Только серия'] : ['none', 'Не засчитано'];
+  function dayTitle(d) {
+    if (d === today()) return 'Сегодня';
+    if (d === today() - 1) return 'Вчера';
+    return new Intl.DateTimeFormat('ru-RU', {day: 'numeric', month: 'long', timeZone: 'UTC'}).format(new Date(d * 864e5));
+  }
+  function pHistory() {
+    const list = paidEvents().slice().sort((a, b) => b.ts - a.ts), api = window.smileApi, simple = state().simpleMode;
+    const month = list.filter(e => !e.refunded && e.day > today() - 30);
+    const waiting = list.filter(e => !e.synced).length;
+    const groups = [];
+    for (const e of list) { const g = groups[groups.length - 1]; if (g && g.day === e.day) g.items.push(e); else groups.push({day: e.day, items: [e]}); }
+    const time = ts => new Intl.DateTimeFormat('ru-RU', {hour: '2-digit', minute: '2-digit'}).format(new Date(ts));
+    return `<section class="p-screen p-history">
+      ${back()}
+      <h1 class="p-title">История оплат</h1>
+      <p class="p-sub">${api?.session ? (waiting ? `Сохраняется на сервере · ждут отправки: ${waiting}` : 'Сохраняется на сервере Сбер Улыбки') : 'Хранится на этом устройстве'}</p>
+      <div class="p-hist-sum"><div><b>${fmt(month.reduce((t, e) => t + e.amount, 0))} ₽</b><small>за 30 дней</small></div><div><b>${month.length}</b><small>${plural(month.length, 'оплата', 'оплаты', 'оплат')} улыбкой</small></div></div>
+      ${groups.length ? groups.map(g => `<h3 class="p-h3">${dayTitle(g.day)}</h3>` + g.items.map(e => {
+        const [cls, text] = verdictOf(e);
+        return prow({tone: cls === 'full' ? 'green' : cls === 'streak' ? 'yellow' : 'grey', icon: TASKS[e.category]?.icon || (e.category === 'utilities' ? 'bank' : 'card'), title: escapeHTML(e.partner),
+          sub: `${time(e.ts)} · <span class="p-verdict ${cls}">${simple && cls === 'full' ? 'Оплачено' : text}</span>`, val: `−${fmt(e.amount)} ₽`}, {action: 'txdetail', id: e.id});
+      }).join('')).join('') : '<p class="p-note">Оплат пока нет. Заплатите улыбкой — покупка появится здесь.</p>'}
+    </section>`;
+  }
+
+  /* ---------- Простой режим для старшего поколения ----------
+   * Не просто крупный шрифт: другая главная. Одна большая кнопка «Оплатить улыбкой», статус дня словами,
+   * четыре плитки (история, где платить, прочитать вслух, позвонить в банк), без очков опыта и заданий. */
+  function pSimpleHome() {
+    const s = state(), st = streak();
+    const paidToday = s.events.some(e => e.ts && !e.refunded && e.day === today() && e.counted !== 'none' && (e.member || 'me') === 'me');
+    const last = paidEvents().sort((a, b) => b.ts - a.ts)[0];
+    return `<section class="p-screen p-simple">
+      <h1 class="p-simple-hello">${greeting()},<br>${firstName()}!</h1>
+      <div class="p-simple-status ${paidToday ? 'ok' : ''}">
+        <strong>${paidToday ? 'Сегодня вы уже платили улыбкой' : 'Сегодня оплат улыбкой ещё не было'}</strong>
+        <span>${st ? `Вы платите улыбкой ${st} ${dayWord(st)} подряд` : 'Заплатите улыбкой — начнётся серия'}</span>
+      </div>
+      ${btn('pay', `${ic('face')}<span>Оплатить улыбкой</span>`, 'p-simple-pay')}
+      <div class="p-simple-tiles">
+        <a class="p-simple-tile" href="#txs">${ic('doc')}<span>История оплат</span></a>
+        <a class="p-simple-tile" href="#smilepay">${ic('map')}<span>Где платить улыбкой</span></a>
+        <button class="p-simple-tile" data-action="speak">${ic('headset')}<span>Прочитать вслух</span></button>
+        <a class="p-simple-tile" href="tel:900">${ic('call')}<span>Позвонить в банк: 900</span></a>
+      </div>
+      ${last ? `<p class="p-simple-last">Последняя оплата: ${escapeHTML(last.partner)}, ${fmt(last.amount)} ₽</p>` : ''}
+      ${btn('togglesimple', 'Перейти в обычный режим', 'p-simple-off')}
+    </section>`;
+  }
+  function pSimpleSuccess(event, title) {
+    const st = streak(), ok = event.counted !== 'none';
+    return `<section class="p-success p-simple-done">
+      <div class="p-simple-check ${ok ? '' : 'off'}" aria-hidden="true">${ic('check')}</div>
+      <h2 id="sheet-title">${title || 'Оплата прошла'}</h2>
+      <p>${ok ? `Спасибо! Вы платите улыбкой ${st} ${dayWord(st)} подряд.` : 'Оплата прошла, но в серию она не засчитана.'}</p>
+      ${btn('close', 'Хорошо', 'p-btn')}
+    </section>`;
+  }
+
   function tabbar(page) {
-    const tabs = [['home', 'Главная', 'home'], ['quests', 'Задания', 'tasks'], ['smilepay', 'Улыбка', 'card'], ['collection', 'Бейджи', 'badge'], ['profile', 'Ещё', 'more']];
-    const current = {ranking: 'quests', streak: 'home', freeze: 'home', frozen: 'home', task: 'quests'}[page] || page;
+    const tabs = state().simpleMode ? [['home', 'Главная', 'home'], ['txs', 'История', 'doc'], ['profile', 'Ещё', 'more']]
+      : [['home', 'Главная', 'home'], ['quests', 'Задания', 'tasks'], ['smilepay', 'Улыбка', 'card'], ['collection', 'Бейджи', 'badge'], ['profile', 'Ещё', 'more']];
+    const current = {ranking: 'quests', streak: 'home', freeze: 'home', frozen: 'home', task: 'quests', txs: state().simpleMode ? 'txs' : 'profile'}[page] || page;
     return `<nav class="fx-tabbar" aria-label="Разделы Сбер Улыбки">${tabs.map(([id, label, icon]) => `<a href="#${id}"${current === id ? ' class="active" aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></a>`).join('')}</nav>`;
   }
 
   function view(page, extra) {
-    const pages = {welcome: pWelcome, phone: () => pPhone(extra || ''), home: pHome, quests: pQuests, smilepay: pSmilePay, collection: pBadges,
+    const pages = {welcome: pWelcome, phone: () => pPhone(extra || ''), home: state().simpleMode ? pSimpleHome : pHome, txs: pHistory, quests: pQuests, smilepay: pSmilePay, collection: pBadges,
       profile: pProfile, ranking, streak: pStreak, freeze: pFreeze, frozen: pFrozen, task: () => pTask(extra)};
     return (pages[page] || pHome)();
   }

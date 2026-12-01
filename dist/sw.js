@@ -1,9 +1,9 @@
 /* Service Worker: прототип открывается и без сети (например, на защите с плохим Wi-Fi).
  * Стратегия «сначала сеть»: онлайн всегда свежие файлы, офлайн — последняя сохранённая версия.
  * Запросы к /api не кэшируются. */
-const CACHE = 'smilepay-v4';
+const CACHE = 'smilepay-v5';
 const CORE = ['./', 'index.html', 'style.css', 'smile.css', 'bank.css', 'figma.css', 'polar.css', 'leaflet.css', 'leaflet.js', 'streets.js',
-  'pose-engine.js', 'face-login.js', 'registration.js', 'offers.js', 'features.js', 'screens.js', 'bank.js', 'app.js',
+  'pose-engine.js', 'face-login.js', 'registration.js', 'offers.js', 'features.js', 'api.js', 'screens.js', 'bank.js', 'app.js',
   'inter.woff', 'rubik.woff', 'biometric-face.webp', 'onboarding-money.webp', 'fonts/onest-cyrillic-400-normal.woff2', 'fonts/onest-cyrillic-500-normal.woff2', 'fonts/onest-cyrillic-700-normal.woff2', 'fonts/onest-latin-400-normal.woff2', 'fonts/onest-latin-500-normal.woff2', 'fonts/onest-latin-700-normal.woff2', 'iney.webp', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', event => {
@@ -23,4 +23,21 @@ self.addEventListener('fetch', event => {
     if (response.ok) { const copy = response.clone(); caches.open(CACHE).then(cache => cache.put(event.request, copy)); }
     return response;
   }).catch(() => caches.match(event.request, { ignoreSearch: true }).then(hit => hit || caches.match('index.html'))));
+});
+
+// Web Push от сервера Сбер Улыбки: «вы рядом с музеем», напоминания. Показываем, даже когда приложение закрыто.
+self.addEventListener('push', event => {
+  let n = {};
+  try { n = event.data ? event.data.json() : {}; } catch {}
+  event.waitUntil(self.registration.showNotification(n.title || 'Сбер Улыбка', {
+    body: n.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'smile-' + (n.id || Date.now()), data: { url: n.url || '#home' }
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || '#home', self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) if ('focus' in c) { c.navigate(url).catch(() => {}); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });
