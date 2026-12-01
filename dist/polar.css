@@ -296,3 +296,62 @@ html.embed .sbd-top{padding-top:58px}
 .sbd-tile small{color:#9DB3AD;font-size:12px;line-height:16px}
 
 html body #sheet .bx .bio-dots{display:none!important}
+
+/* ---------- СберБанк Онлайн — как в оригинальном приложении (тёмная тема, синяя шапка) ---------- */
+html.embed{scrollbar-width:none}
+html.embed::-webkit-scrollbar,html.embed body::-webkit-scrollbar{display:none}
+.phone.bank-theme{--sb-bg:#121212;--sb-card:#1F1F21;--sb-card-2:#2A2A2C;--sb-line:#2C2C2E;--sb-text:#FFFFFF;--sb-muted:#8E8E93;--sb-green:#21A038;--sb-link:#21A038;background:#121212}
+html:has(.bank-theme),html:has(.bank-theme) body{background:#121212}
+.sbd{gap:16px;color:#fff;font-family:-apple-system,"SF Pro Text",Inter,"Segoe UI",sans-serif}
+.sbd-top{padding:max(14px,env(safe-area-inset-top)) 16px 20px;border-radius:0 0 28px 28px;background:linear-gradient(165deg,#173F68 0%,#1D4F80 55%,#245E92 100%);box-shadow:none}
+html.embed .sbd-top{padding-top:58px}
+.sbd-ava{width:42px;height:42px;background:linear-gradient(135deg,#4FA4E6,#1D5E9C);font-size:17px}
+.sbd-search{height:42px;border-radius:14px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.6)}
+.sbd-label{margin-top:20px;color:rgba(255,255,255,.62);font-size:15px}
+.sbd-balance a{font-size:30px;line-height:36px;font-weight:700}
+.sbd-balance em{color:rgba(255,255,255,.5)}
+.sbd-balance b{color:rgba(255,255,255,.6);font-size:22px}
+.sbd-grid{gap:8px;margin-top:14px}
+.sbd-side{gap:8px}
+.sbd-sq{width:72px;height:60px;border-radius:18px;background:rgba(255,255,255,.12)}
+.sbd-smile{height:60px;background:rgba(255,255,255,.12)}
+.sbd-smile-ic{stroke:#7CF07A}
+.sbd-cards{gap:8px;margin-right:-16px;padding-right:16px}
+.sbd-card{width:170px;min-height:196px;border-radius:20px;background:rgba(255,255,255,.12)}
+.sbd-card small{color:rgba(255,255,255,.6)}
+.sbd-card strong{font-size:21px;line-height:26px;font-weight:600}
+.sbd-mini-card{position:relative;width:38px;height:26px;border-radius:6px;background:linear-gradient(135deg,#2B2F33,#16191C);box-shadow:none}
+.sbd-mini-card i{position:absolute;right:5px;top:8px;width:10px;height:10px;border-radius:50%;background:#21A038}
+.sbd-spasibo{display:grid;place-items:center;width:34px;height:34px;border-radius:50% 50% 50% 14%;background:#21A038;color:#fff;font-weight:800;font-size:18px}
+.sbd-banner{margin:0 16px}
+.sbd-banner-main{min-height:128px;padding:18px 18px 18px 22px;border-radius:20px;background:#2A2A2C}
+.sbd-banner-main strong{font-size:19px;line-height:24px;font-weight:600}
+.sbd-banner-main small{color:rgba(255,255,255,.62);font-size:15px;line-height:20px}
+.sbd-banner-art{position:relative;display:grid;place-items:center;flex:none;width:96px}
+.sbd-banner-ic{width:56px;height:56px;stroke:#7CF07A}
+.sbd-banner-main .sbd-banner-art i{display:block;width:auto;height:auto;margin-top:6px;padding:6px 18px;border-radius:8px;background:#21A038;color:#fff;font:600 14px/18px inherit;font-style:normal}
+.sbd-banner-x{top:10px;right:14px;color:rgba(255,255,255,.5)}
+.sbd-block{margin:8px 16px 0}
+.sbd-head h2{font-size:22px;line-height:28px;font-weight:700}
+.sbd-head :is(span,a){color:#21A038;font-size:16px}
+.sbd-people{gap:14px;margin-top:16px}
+.sbd-person{width:82px;color:#fff;font-size:14px;line-height:18px}
+.sbd-person i{width:72px;height:72px;background:#3A3A3C;color:#D1D1D6;font-size:22px}
+.sbd-person.new i{background:#21A038;color:#fff}
+.sbd-person.new{color:#21A038}
+.sbd-spend{display:flex;flex-direction:column;gap:6px;margin-top:14px;padding:18px 20px;border-radius:20px;background:#1F1F21;color:#fff;text-decoration:none}
+.sbd-dots{display:flex;margin-bottom:12px}
+.sbd-dots i{width:40px;height:40px;margin-right:-6px;border-radius:50%;border:2px solid #1F1F21}
+.sbd-dots .pink{background:#E040A8}.sbd-dots .yellow{background:#F5B82E}.sbd-dots .green{background:#21A038}
+.sbd-spend strong{font-size:17px;line-height:22px;font-weight:600}
+.sbd-spend small{color:#8E8E93;font-size:13px}
+/* Нижнее меню банка — как в приложении */
+.bank-theme .smile-nav{background:#1C1C1E!important;border:0!important;border-radius:0!important}
+.bank-theme .smile-nav a{color:#8E8E93!important;font-weight:500}
+.bank-theme .smile-nav a.active{color:#fff!important}
+.bank-theme .smile-nav .icon{stroke-width:2}
+.bank-theme .smile-nav a.active .icon{color:#21A038!important;fill:#21A038}
+.bank-theme .smile-nav a[href="#smile"] .icon{color:#7CF07A!important}
+
+/* Главная банка на всю ширину экрана (секция с отрицательными полями) */
+.phone-scroll>section.sbd{width:auto}
