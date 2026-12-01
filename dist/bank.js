@@ -32,7 +32,7 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
           <div class="sb-side">
             ${btn('qrinfo', icon('qr'), 'sb-square', 'aria-label="Оплата по QR"')}
             ${btn('privacy', icon('shield'), 'sb-square', 'aria-label="Безопасность"')}
-            ${btn('gosmile', `<span class="sb-smile-face">${sticker('lime')}</span>`, 'sb-square sb-smile', 'aria-label="Сбер Улыбка — оплата улыбкой"')}
+            ${btn('gosmile', `<svg class="sb-smile-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M9 10h.01M15 10h.01M8.5 14q3.5 3 7 0"/></svg>`, 'sb-square sb-smile', 'aria-label="Сбер Улыбка — оплата улыбкой"')}
           </div>
           <div class="sb-cards">
             <div class="sb-card"><span class="sb-card-icon card">${icon('card')}</span><small>4512</small><strong>48 320 ₽</strong><small>Счёт •• 2776</small></div>

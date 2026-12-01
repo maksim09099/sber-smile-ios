@@ -1,6 +1,17 @@
 (function app() {
   'use strict';
 
+  // На ноутбуке всё приложение (и СберБанк Онлайн, и Сбер Улыбка) открывается в рамке телефона:
+  // внутри iframe ширина 390 px, поэтому работает ровно та же мобильная вёрстка, что на телефоне.
+  const boot = new URLSearchParams(location.search);
+  if (!boot.has('embed') && window.top === window && matchMedia('(min-width: 760px)').matches) {
+    boot.set('embed', '1');
+    document.documentElement.classList.add('device-host');
+    document.body.innerHTML = `<main class="device-stage"><div class="device"><iframe title="Сбер Улыбка — прототип" src="${location.pathname}?${boot}${location.hash}" allow="camera; microphone; geolocation"></iframe><span class="device-island" aria-hidden="true"></span><span class="device-time" aria-hidden="true">9:41</span></div><p class="device-note">Прототип Сбер Улыбки · команда POLAR X · откройте на телефоне — будет на весь экран</p></main>`;
+    return;
+  }
+  if (boot.has('embed') || window.top !== window) document.documentElement.classList.add('embed');
+
   const $ = selector => document.querySelector(selector);
   const iconPaths = {
     scan:'<path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3m4-6h.01m8 0h.01m-7 4q3 4 6 0"/>',
@@ -57,7 +68,7 @@
   // Нижнее меню повторяет СберБанк Онлайн: Smile Pay — третья вкладка, а не отдельное приложение.
   const tabs = [['sber','Главный','home'],['savings','Накопления','chart'],['smile','Улыбка','smile'],['payments','Платежи','arrow'],['history','История','clock']];
   // Сбер Улыбка — мини-приложение с нижним меню из макета Figma: Главная, Задания, Улыбка, Бейджи, Ещё.
-  const smilePages = new Set(['home','quests','smilepay','collection','profile','ranking']);
+  const smilePages = new Set(['home','quests','smilepay','collection','profile','ranking','streak','freeze','frozen','task']);
   const introPages = new Set(['welcome','phone']);
   const routes = new Set([...tabs.map(t=>t[0]), ...smilePages, ...introPages, 'bank']);
   // Старые адреса из прошлых версий прототипа ведут на новые экраны.
@@ -75,6 +86,7 @@
     payDraft = null,
     game = null,
     phoneDigits = '',
+    currentTask = 'coffee',
     cashbackDraft = [],
     lastFocus = null;
   // dayOffset двигает «сегодня» в режиме эксперта, чтобы на защите показать стрик и паузу.
@@ -165,7 +177,7 @@
     const fab=state.expert?btn('expert','Эксперт','expert-fab'):'';
     if(mini){
       const prev=main.querySelector('.fx-scroll'),keep=page===renderedPage&&prev?prev.scrollTop:0;
-      main.innerHTML=`<article class="fx-app fx-page-${page}" data-page="${page}"><div class="fx-scroll ${page===renderedPage?'':'view-enter'}">${screens.view(page,phoneDigits)}</div>${smilePages.has(page)?screens.tabbar(page):''}${fab}</article>`;
+      main.innerHTML=`<article class="fx-app fx-page-${page}" data-page="${page}"><div class="fx-scroll ${page===renderedPage?'':'view-enter'}">${screens.view(page,page==='task'?currentTask:phoneDigits)}</div>${smilePages.has(page)?screens.tabbar(page):''}${fab}</article>`;
       if(keep)main.querySelector('.fx-scroll').scrollTop=keep;
     }else{
       const navigation=`<nav class="smile-nav" aria-label="Разделы СберБанк Онлайн">${navHTML(page)}</nav>`;
@@ -182,9 +194,12 @@
   function updatePhone(){
     const out=$('#phone-digits');
     if(!out)return render();
-    out.textContent=screens.phoneText(phoneDigits);
+    out.textContent=phoneDigits?screens.phoneText(phoneDigits):'900 000-00-00';
+    out.classList.toggle('demo',!phoneDigits);
+    const hint=$('#phone-hint');
+    if(hint)hint.textContent=!phoneDigits?'Демонстрационный номер':phoneDigits.length===10?'Номер введён':'Введите 10 цифр';
     const next=main.querySelector('[data-action=phonenext]');
-    if(next)next.disabled=phoneDigits.length!==10;
+    if(next)next.disabled=!!phoneDigits&&phoneDigits.length!==10;
   }
   function phoneKey(key){
     if(key==='del')phoneDigits=phoneDigits.slice(0,-1);
@@ -193,8 +208,8 @@
   }
   // После номера — обязательная биометрия: без неё Сбер Улыбка не открывается.
   function phoneNext(){
-    if(phoneDigits.length!==10)return;
-    state.phone='+7 '+screens.phoneText(phoneDigits);
+    if(phoneDigits&&phoneDigits.length!==10)return;
+    state.phone='+7 '+screens.phoneText(phoneDigits||'9000000000');  // пусто — демонстрационный номер из макета
     state.loggedIn=true;
     persist();
     registration('enter');
@@ -804,16 +819,32 @@
       }
       /* ---------- Экраны из макета Figma ---------- */
       case 'skip': nav('sber'); break;
+      case 'back': if(history.length>1)history.back();else nav('home'); break;
+      case 'questmode': screens.filters.quest=id; render(); break;
+      case 'paytask':{
+        const t=screens.TASK_INFO[id];
+        payDraft={partner:t?.partner||catalog.partners[0].id,amount:t?.key==='transport'?50:320,member:'me'};
+        paySheet();break;
+      }
+      case 'freezeuse':{
+        const t=today();
+        if(!screens.freezesLeft()){notify('Заморозки закончились');break}
+        state.frozenDays=[...(state.frozenDays||[]),t+1];persist();nav('frozen');break;
+      }
+      case 'badgeinfo':
+        show('Бейдж',`<p>${screens.BADGE_INFO[Number(id)]||''}</p>`+btn('close','Понятно','primary block'));break;
       case 'lang':
         show('Язык', `<div class="menu-group">${[['Русский','Выбран'],['English','Скоро'],['Саха тыла','Скоро']].map(([l,s],i)=>`<div class="menu-row"><span><strong>${l}</strong><small>${s}</small></span>${i?'':icon('check')}</div>`).join('')}</div>${btn('close','Готово','primary block')}`);break;
       case 'phonekey': phoneKey(id); break;
       case 'phonedel': phoneKey('del'); break;
       case 'phonenext': phoneNext(); break;
-      case 'streak':{
+      case 'streak': nav('streak'); break;
+      case 'streakold':{
         const st=screens.streak(),fam=features.familyStreak(state.events,today()),left=screens.freezesLeft();
         show('Серия',`<p class="big-number">${st} ${st%10===1&&st%100!==11?'день':[2,3,4].includes(st%10)&&![12,13,14].includes(st%100)?'дня':'дней'}</p><p>Платите улыбкой хотя бы раз в день — серия растёт, за 3, 7, 14 и 30 дней открываются бейджи. Покупки дешевле 100 ₽ тоже продлевают серию.</p><p class="small-note">Лёд: ${left} шт. Заморозка сохраняет серию на день без оплаты. Новый лёд — за серию 7 и 14 дней. Семейный стрик — ${fam} дн.</p>${btn('freeze','Заморозить серию','primary block')}${btn('close','Понятно','secondary block')}`);break;
       }
-      case 'freeze':{
+      case 'freeze': nav('freeze'); break;
+      case 'freezeold':{
         const t=today(),paid=state.events.some(e=>e.day===t&&!e.refunded&&(e.member||'me')==='me'&&e.counted!=='none');
         if((state.frozenDays||[]).includes(t)){notify('Серия уже заморожена на сегодня');break}
         if(paid){show('Серия в безопасности','<p>Сегодня уже есть оплата улыбкой — замораживать серию не нужно. Лёд пригодится в день, когда не получится заплатить.</p>'+btn('close','Понятно','primary block'));break}
@@ -843,7 +874,9 @@
         state.entered=false;persist();close();nav('sber');notify('Вы вышли из Сбер Улыбки. Войти снова — по улыбке');break;
       case 'claim':
         close();notify(`+${id} XP — опыт начислен`);break;
-      case 'task':{
+      case 'task':
+        currentTask=id; nav('task'); break;
+      case 'taskinfo':{
         const t=screens.TASKS[id];
         const info=id==='weekly'?['3 оплаты за неделю','Три оплаты улыбкой с понедельника по воскресенье — +120 XP. Считаются покупки от 100 ₽, прошедшие антифрод.']:t?[t.title,`Оплатите улыбкой в категории «${catalog.categories[id]||t.sub}» — +${t.xp} XP. Задание засчитывается один раз в день${id==='transport'?', даже если поездка дешевле 100 ₽':''}.`]:null;
         if(info)show(info[0],`<p>${info[1]}</p>${btn('pay','Я оплатил улыбкой','primary block')}`);break;
