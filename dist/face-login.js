@@ -54,7 +54,7 @@
     return { faces: faces.length, centered, smile, ratio, face };
   }
 
-  function mountFaceLogin(root, { onSuccess, allowSkip = false } = {}) {
+  function mountFaceLogin(root, { onSuccess, onRegister, allowSkip = false } = {}) {
     const engine = window.polarPose;
     root.innerHTML = `
       <div class="bx bx-login">
@@ -81,7 +81,7 @@
       root.querySelectorAll('.bio-dots i').forEach((d, i) => { d.classList.toggle('on', i < step); d.classList.toggle('active', i === step); });
       root.querySelectorAll('.bx-seg').forEach((seg, i) => { const part = i < 2 ? 0 : 1; seg.classList.toggle('on', part < step); seg.classList.toggle('active', part === step); });
     };
-    const baseActions = () => { actions.innerHTML = button('code', 'Отмена'); };
+    const baseActions = () => { actions.innerHTML = button('code', 'Отмена') + (onRegister ? button('register', 'Пройти биометрию заново', 'textbtn') : ''); };
 
     function stopCapture() {
       clearTimeout(timer);
@@ -178,6 +178,7 @@
       if (act === 'code') root.closest('dialog')?.close();
       else if (act === 'retry') start();
       else if (act === 'skip') succeed(true);
+      else if (act === 'register') { request++; stopCapture(); onRegister?.(); }
     }
     root.addEventListener('click', click);
     start();
