@@ -7,7 +7,7 @@
   if (!boot.has('embed') && window.top === window && matchMedia('(min-width: 760px)').matches) {
     boot.set('embed', '1');
     document.documentElement.classList.add('device-host');
-    document.body.innerHTML = `<main class="device-stage"><div class="device"><iframe title="Сбер Улыбка — прототип" src="${location.pathname}?${boot}${location.hash}" allow="camera; microphone; geolocation"></iframe><span class="device-island" aria-hidden="true"></span><span class="device-time" aria-hidden="true">9:41</span></div><p class="device-note">Прототип Сбер Улыбки · команда POLAR X · откройте на телефоне — будет на весь экран</p></main>`;
+    document.body.innerHTML = `<main class="device-stage"><div class="device"><iframe title="Сбер Улыбка — прототип" src="${location.pathname}?${boot}${location.hash}" allow="camera; microphone; geolocation"></iframe><span class="device-island" aria-hidden="true"></span><span class="device-time" aria-hidden="true">9:41</span></div></main>`;
     return;
   }
   if (boot.has('embed') || window.top !== window) document.documentElement.classList.add('embed');

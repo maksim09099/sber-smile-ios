@@ -48,19 +48,17 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
             ${btn('privacy', svg(I.shield), 'sbd-sq', 'aria-label="Безопасность"')}
           </div>
           <div class="sbd-cards">
-            <a class="sbd-card" href="#history"><span class="sbd-mini-card"></span><small>4512</small><strong>48 320 ₽</strong><small>Счёт •• 2776</small></a>
-            <button class="sbd-card" data-action="gosmile"><span class="sbd-smiley">${svg('<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M9 10h.01M15 10h.01M8.5 14q3.5 3 7 0" stroke="#0E2B26"/>')}</span><strong>${fmt(xp())}</strong><small>Бонусы Сбер Улыбка</small></button>
+            <a class="sbd-card" href="#history"><span class="sbd-mini-card"><i></i></span><small>4512</small><strong>48 320 ₽</strong><small>Счёт •• 2776</small></a>
+            <a class="sbd-card" href="#savings"><span class="sbd-spasibo">С</span><strong>216</strong><small>СберСпасибо</small></a>
             <a class="sbd-card" href="#savings">${svg(I.plus, 'icon sbd-plus')}<strong>Оформить</strong><small>карту</small></a>
           </div>
         </div>
       </div>
-      ${s.smileBannerHidden ? '' : `<div class="sbd-banner">${btn('gosmile', `<span><strong>Оплата по улыбке</strong><small>Быстро, безопасно и без карты</small></span>${svg(SMILE_SCAN, 'sbd-banner-ic')}<i>${svg(I.arrow)}</i>`, 'sbd-banner-main')}${btn('hidebanner', '×', 'sbd-banner-x', 'aria-label="Скрыть"')}</div>`}
-      <div class="sbd-block"><div class="sbd-head"><h2>Переводы на Сбер</h2><span>Все</span></div><div class="sbd-people"><span class="sbd-person new"><i>${svg(I.arrow)}</i><small>Новый перевод</small></span>${people.map(p => `<span class="sbd-person"><i>${escapeHTML(p.slice(0, 1))}</i><small>${escapeHTML(p)}</small></span>`).join('')}</div></div>
-      <div class="sbd-block"><div class="sbd-head"><h2>Расходы в декабре</h2><a href="#history">Все</a></div><div class="sbd-tiles">
-        <a href="#history" class="sbd-tile"><strong>${smileCount}</strong><small>оплат улыбкой</small></a>
-        <a href="#payments" class="sbd-tile"><strong>ЖКХ</strong><small>подтверждение улыбкой</small></a>
-        <a href="#savings" class="sbd-tile"><strong>12 400 ₽</strong><small>накопления</small></a>
-      </div></div>
+      ${s.smileBannerHidden ? '' : `<div class="sbd-banner">${btn('gosmile', `<span><strong>Оплата по улыбке</strong><small>Быстро, безопасно и без карты</small></span><span class="sbd-banner-art">${svg(SMILE_SCAN, 'sbd-banner-ic')}<i>Узнать</i></span>`, 'sbd-banner-main')}${btn('hidebanner', '×', 'sbd-banner-x', 'aria-label="Скрыть"')}</div>`}
+      <div class="sbd-block"><div class="sbd-head"><h2>Переводы на Сбер</h2><span>Все (99+)</span></div><div class="sbd-people"><span class="sbd-person new"><i>${svg(I.arrow)}</i><small>Новый перевод</small></span>${people.map(p => `<span class="sbd-person"><i>${escapeHTML(p.split(' ').map(w => w[0]).join('').slice(0, 2))}</i><small>${escapeHTML(p)}</small></span>`).join('')}</div></div>
+      <div class="sbd-block"><div class="sbd-head"><h2>Расходы в декабре</h2><a href="#history">Все</a></div>
+        <a class="sbd-spend" href="#history"><span class="sbd-dots"><i class="pink"></i><i class="yellow"></i><i class="green"></i></span><strong>Расходы по категориям</strong><small>${smileCount} оплат улыбкой за месяц</small></a>
+      </div>
     </section>`;
   }
 
