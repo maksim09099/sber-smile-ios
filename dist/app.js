@@ -153,7 +153,7 @@
     return !!state.duo && state.events.some(e => e.day >= state.duo.start);
   }
   const screens=window.makeSmileScreens({getState:()=>state,today,goalDays,goalDone,duoDone,btn,escapeHTML,features,catalog});
-  const bank=window.makeBankScreens({getState:()=>state,today,icon,btn,sticker:screens.sticker,escapeHTML,fmt:screens.fmt,features,catalog,streak:()=>screens.streak(),levelName:screens.levelName});
+  const bank=window.makeBankScreens({getState:()=>state,today,icon,btn,sticker:screens.sticker,escapeHTML,fmt:screens.fmt,features,catalog,streak:()=>screens.streak(),levelName:screens.levelName,xp:()=>screens.xp()});
   window.smileGosList = bank.gosList;
   const bankViews={sber:bank.sber,savings:bank.savings,payments:bank.payments,history:bank.history,bank:bankPage};
   let renderedPage = null;
@@ -819,6 +819,7 @@
       }
       /* ---------- Экраны из макета Figma ---------- */
       case 'skip': nav('sber'); break;
+      case 'hidebanner': state.smileBannerHidden=true; persist(); render(); break;
       case 'back': if(history.length>1)history.back();else nav('home'); break;
       case 'questmode': screens.filters.quest=id; render(); break;
       case 'paytask':{

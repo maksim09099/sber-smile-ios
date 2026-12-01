@@ -57,18 +57,18 @@
   function mountFaceLogin(root, { onSuccess, allowSkip = false } = {}) {
     const engine = window.polarPose;
     root.innerHTML = `
-      <div class="bio-stage" data-phase="starting">
-        <video class="bio-video" muted autoplay playsinline aria-label="Зеркальный предпросмотр фронтальной камеры"></video>
-        <img class="bio-portrait" src="biometric-face.webp" alt="">
-        <svg class="bio-trace" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path/><g></g></svg>
+      <div class="bx bx-login">
         <span class="bio-mode"><i></i><span>Подключение</span></span>
-        <div class="bio-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="bio-light" aria-hidden="true"></div>
-        <div class="bio-seal" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="m10 25 9 9 20-21"/></svg></div>
-      </div>
-      <div class="bio-dots two" aria-hidden="true"><i>Лицо в кадре</i><i>Улыбка</i></div>
-      <div class="bio-copy" aria-live="polite" aria-atomic="true"><span class="direction-icon" aria-hidden="true">◎</span><div><h3></h3><p></p></div></div>
-      <p class="bio-camera-note" role="status"></p><div class="bio-actions"></div>`;
+        <div class="bio-copy" aria-live="polite" aria-atomic="true"><div><h3></h3><p></p></div></div>
+        <div class="bio-stage" data-phase="starting">
+          <svg class="bx-ring" viewBox="0 0 120 120" aria-hidden="true"><path class="bx-seg" d="M 21.1 94.9 A 52 52 0 0 1 21.1 25.1"/><path class="bx-seg" d="M 25.1 21.1 A 52 52 0 0 1 94.9 21.1"/><path class="bx-seg" d="M 98.9 25.1 A 52 52 0 0 1 98.9 94.9"/><path class="bx-seg" d="M 94.9 98.9 A 52 52 0 0 1 25.1 98.9"/></svg>
+          <div class="bx-lens"><video class="bio-video" muted autoplay playsinline aria-label="Зеркальный предпросмотр фронтальной камеры"></video><svg class="bio-trace" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path/><g></g></svg></div>
+          <span class="direction-icon bx-arrow" aria-hidden="true">◎</span>
+          <div class="bio-seal" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="m10 25 9 9 20-21"/></svg></div>
+        </div>
+        <div class="bio-dots two" hidden><i>Лицо в кадре</i><i>Улыбка</i></div>
+        <p class="bio-camera-note" role="status"></p><div class="bio-actions"></div>
+      </div>`;
     const $ = s => root.querySelector(s);
     const stage = $('.bio-stage'), video = $('video'), trace = $('.bio-trace'), note = $('.bio-camera-note');
     const actions = $('.bio-actions'), status = $('.bio-mode span');
@@ -76,7 +76,11 @@
 
     const button = (act, label, css = 'secondary') => `<button type="button" class="${css}" data-login="${act}">${label}</button>`;
     const message = (title, detail, symbol = '◎') => { $('.bio-copy h3').textContent = title; $('.bio-copy p').textContent = detail; $('.direction-icon').textContent = symbol; };
-    const dots = step => root.querySelectorAll('.bio-dots i').forEach((d, i) => { d.classList.toggle('on', i < step); d.classList.toggle('active', i === step); });
+    // Кольцо: первые две четверти — «лицо в кадре», вторые две — «улыбка».
+    const dots = step => {
+      root.querySelectorAll('.bio-dots i').forEach((d, i) => { d.classList.toggle('on', i < step); d.classList.toggle('active', i === step); });
+      root.querySelectorAll('.bx-seg').forEach((seg, i) => { const part = i < 2 ? 0 : 1; seg.classList.toggle('on', part < step); seg.classList.toggle('active', part === step); });
+    };
     const baseActions = () => { actions.innerHTML = button('code', 'Отмена'); };
 
     function stopCapture() {
