@@ -87,6 +87,8 @@
     game = null,
     phoneDigits = '',
     currentTask = 'coffee',
+    askFace = false,
+    unlocked = false,  // в этой сессии вход подтверждён улыбкой (не сохраняется: после перезагрузки — снова лицо)
     cashbackDraft = [],
     lastFocus = null;
   // dayOffset двигает «сегодня» в режиме эксперта, чтобы на защите показать стрик и паузу.
@@ -165,6 +167,7 @@
     page=legacy[page]||page;
     if(!routes.has(page))return 'sber';  // старт всегда с главной СберБанк Онлайн; Сбер Улыбка — по кнопке
     if(smilePages.has(page)&&!state.entered)return 'welcome';
+    if(smilePages.has(page)&&!unlocked){askFace=true;return 'sber';}  // зарегистрирован, но в этой сессии ещё не подтвердил вход улыбкой
     if(introPages.has(page)&&state.entered)return 'home';
     return page;
   }
@@ -189,6 +192,8 @@
     renderedPage=page;
     if(page==='smilepay')mountMap();
     if(page==='sber'||page==='home')maybePauseOffer();
+    // Открыли раздел Сбер Улыбки (вкладка «Улыбка», ссылка), а вход ещё не подтверждён — просим улыбнуться.
+    if(askFace){askFace=false;if(!modal.open)setTimeout(faceLogin,0);}
   }
   // Ввод номера на экране «Вход по номеру»: обновляем только строку номера и кнопку.
   function updatePhone(){
@@ -311,6 +316,7 @@
   // ?demo — неделя примерных оплат и семья; вход в Сбер Улыбку всё равно через биометрию.
   function seedDemo() {
     const ready = new URLSearchParams(location.search).get('demo') === 'ready';  // ?demo=ready — без онбординга, для скриншотов
+    unlocked = ready;
     state = {...fresh(), loggedIn: true, entered: ready, nickname: 'Алина', facePractice: ready, preferredCard: 'Карта Сбера', ageGroup: '30-44',
       phone: '+7 900 123-45-67', email: 'alina@sber.id', bonusDays: [calendarDay() - 1],
       family: [{id: 'mom', name: 'Мама', relation: 'Родитель', sameCard: false}, {id: 'kid', name: 'Тимур', relation: 'Ребёнок', sameCard: true}]};
@@ -392,6 +398,7 @@
   /* ---------- Вход по улыбке, платежи ЖКХ ---------- */
   // «У меня уже есть биометрия»: вход по настоящей камере (лицо в кадре → улыбка) сразу на главную.
   function finishLogin(how) {
+    unlocked = true;
     state.loggedIn = true;
     state.entered = true;
     state.facePractice = true;
@@ -583,6 +590,7 @@
       state.facePractice = true;
       if (mode === 'enter') {
         state.entered = true;
+        unlocked = true;
         history.replaceState(null, '', location.pathname + location.search + '#home');  // без hashchange: шторка успеха остаётся
       }
       persist();
@@ -872,7 +880,7 @@
       case 'settings':
         show('Настройки',`<div class="fx-rows">${screens.settingsSheet()}</div>`);break;
       case 'logout':
-        state.entered=false;persist();close();nav('sber');notify('Вы вышли из Сбер Улыбки. Войти снова — по улыбке');break;
+        state.entered=false;unlocked=false;persist();close();nav('sber');notify('Вы вышли из Сбер Улыбки. Войти снова — по улыбке');break;
       case 'claim':
         close();notify(`+${id} XP — опыт начислен`);break;
       case 'task':
@@ -916,7 +924,12 @@
         faceLogin();
         break;
       case 'gobank': nav('sber'); break;
-      case 'gosmile': nav('smile'); break;
+      // Кнопка Сбер Улыбки в банке: новичок — вход через Сбер ID и биометрию; уже зарегистрирован — подтверждение улыбкой.
+      case 'gosmile':
+        if(!state.entered)nav('welcome');
+        else if(!unlocked)faceLogin();
+        else nav('home');
+        break;
       case 'qrinfo':
         show('Оплата по QR', `<p>QR-код требует достать телефон, открыть приложение и навести камеру. Улыбкой — просто посмотреть в терминал.</p><a class="secondary block" href="${qrInfo}" target="_blank" rel="noopener">Как платить по QR</a>${btn('pay', 'Попробовать улыбкой', 'primary block')}`);
         break;
