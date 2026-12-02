@@ -4,6 +4,9 @@
 const catalog = require('../../dist/offers.js');
 const DAY = 86400000;
 const PEOPLE = [['Сардаана', 14], ['Айаал', 11], ['Дарина', 9], ['Николай', 7], ['Туйаара', 5], ['Егор', 3]];
+// Соперники Якутска во вкладке «Города».
+const CITIES = [['Новосибирск', [['Артём', 18], ['Полина', 16], ['Глеб', 12], ['Вера', 9]]], ['Казань', [['Алсу', 15], ['Тимур', 13], ['Камилла', 11], ['Ильдар', 8]]],
+  ['Иркутск', [['Матвей', 14], ['Софья', 12], ['Роман', 9], ['Юлия', 6]]], ['Томск', [['Кирилл', 11], ['Злата', 10], ['Павел', 7], ['Ника', 5]]]];
 
 module.exports = ({ models, now }) => {
   function seed() {
@@ -21,6 +24,16 @@ module.exports = ({ models, now }) => {
           { counted: 'full', rule: 'ok', reason: 'Демо-соперник' }, null, t);
         }
       });
+      CITIES.forEach(([city, people], c) => people.forEach(([name, smiles], i) => {
+        const phone = `+79000002${c}0${i}`;
+        const user = models.users.byPhone(phone) || models.users.create(phone, { name, demo: true, city, now: t });
+        models.payments.removeForUser(user.id);
+        for (let k = 0; k < smiles; k++) {
+          const ts = t - (k % 6) * DAY - (1 + k) * 1800e3;
+          models.payments.insert(user.id, { id: `demo-${c}-${i}-${k}`, ts, day: Math.floor(ts / DAY), amount: 300, terminalId: 'demo-city', partner: 'Партнёр', category: 'food', kind: 'food', lat: null, lon: null, member: 'me', card: 'card-demo' },
+            { counted: 'full', rule: 'ok', reason: 'Демо-соперник' }, null, t);
+        }
+      }));
     });
   }
   return { seed };

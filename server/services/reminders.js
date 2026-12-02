@@ -29,10 +29,17 @@ module.exports = ({ models, services, now }) => {
     for (const r of leaderboard.rank().filter(x => x.rank <= 3 && !x.demo && x.smiles > 0)) {
       const prize = R.WEEK_PRIZES[r.rank - 1], user = models.users.byId(r.id), day = progress.today(user);
       models.grants.add(r.id, { kind: 'xp', key: 'prize', day, amount: prize.xp, title: `${r.rank}-е место за неделю`, source: 'prize' }, now());
+      if (prize.rate) models.grants.add(r.id, { kind: 'boost', key: 'prize', day, amount: prize.rate, title: `Кэшбэк ${prize.rate}% на неделю`, source: 'prize' }, now());
       if (prize.freeze) models.grants.add(r.id, { kind: 'freeze', key: 'prize', day, amount: prize.freeze, title: 'Приз рейтинга', source: 'prize' }, now());
       notifier.send(r.id, 'update', { kind: 'grant', title: 'Приз рейтинга' });
-      await notifier.deliver(r.id, { kind: 'prize', title: `${r.rank}-е место за неделю`, body: `Приз: +${prize.xp} XP${prize.freeze ? ' и заморозка серии' : ''}.`, url: '#ranking' });
+      await notifier.deliver(r.id, { kind: 'prize', title: `${r.rank}-е место за неделю`, body: `Приз: ${prize.rate ? `кэшбэк ${prize.rate}% на неделю и ` : ''}+${prize.xp} XP${prize.freeze ? ' и заморозка серии' : ''}.`, url: '#ranking' });
       given++;
+    }
+    // Город-победитель: опыт каждому, кто платил улыбкой.
+    const best = leaderboard.cities()[0];
+    if (best) for (const r of leaderboard.rank(best.city).filter(x => !x.demo && x.smiles > 0)) {
+      models.grants.add(r.id, { kind: 'xp', key: 'city-prize', day: progress.today(models.users.byId(r.id)), amount: R.CITY_PRIZE, title: `${best.city} — город-победитель`, source: 'prize' }, now());
+      notifier.send(r.id, 'update', { kind: 'grant', title: 'Город-победитель' });
     }
     return given;
   }

@@ -4,9 +4,9 @@ const crypto = require('node:crypto');
 module.exports = q => ({
   byId: id => q('SELECT * FROM users WHERE id = ?').get(id),
   byPhone: phone => q('SELECT * FROM users WHERE phone = ?').get(phone),
-  create(phone, { name = null, demo = false, now = Date.now() } = {}) {
+  create(phone, { name = null, demo = false, city = 'Якутск', now = Date.now() } = {}) {
     const id = crypto.randomUUID();
-    q('INSERT INTO users (id, phone, name, created_at, is_demo) VALUES (?, ?, ?, ?, ?)').run(id, phone, name, now, demo ? 1 : 0);
+    q('INSERT INTO users (id, phone, name, created_at, is_demo, city) VALUES (?, ?, ?, ?, ?, ?)').run(id, phone, name, now, demo ? 1 : 0, city);
     return this.byId(id);
   },
   touchLogin: (id, ip, now) => q('UPDATE users SET last_login_at = ?, last_ip = ? WHERE id = ?').run(now, ip, id),
@@ -20,6 +20,7 @@ module.exports = q => ({
   remove: id => q('DELETE FROM users WHERE id = ?').run(id),
   count: () => q('SELECT COUNT(*) AS n FROM users').get().n,
   real: () => q('SELECT * FROM users WHERE is_demo = 0').all(),
+  cities: () => q('SELECT DISTINCT city FROM users').all().map(r => r.city),
   inCity: city => q('SELECT * FROM users WHERE city = ?').all(city),
   adminList: now => q(`SELECT u.*, (SELECT COUNT(*) FROM payments p WHERE p.user_id = u.id) AS payments,
       (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > ?) AS sessions

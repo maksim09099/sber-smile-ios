@@ -74,7 +74,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   const freezesLeft = () => R.freezesLeft(state(), today());
   const name = () => escapeHTML(state().nickname || 'Клиент');
   const firstName = () => escapeHTML((state().nickname || '').split(' ')[0]);
-  const filters = {quest: 'today', map: 'all'};
+  const filters = {quest: 'today', map: 'all', rank: 'me', city: ''};
   const cashbackChosen = () => R.chosen(state(), today());
   const partnerRate = p => R.rate(state(), today(), p.category, {smile: !!p.smile, smileBonus: catalog.smileBonus}, opts());
   const partnerParts = p => R.rateParts(state(), today(), p.category, {smile: !!p.smile, smileBonus: catalog.smileBonus}, opts());
@@ -88,7 +88,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   const bar = (pct, cls = '') => `<i class="p-bar ${cls}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><em style="width:${Math.max(0, Math.min(100, pct))}%"></em></i>`;
   // Закреплённый заголовок: остаётся на месте при прокрутке, чтобы было понятно, в каком разделе человек.
   function page(title, inner, {back = false, right = '', under = '', cls = ''} = {}) {
-    return `<section class="p-screen ${cls}"><div class="p-sticky"><header class="p-top">${back ? btn('back', ic('arrow-left'), 'p-back', 'aria-label="Назад"') : ''}<h1>${title}</h1>${right}</header>${under}</div><div class="p-body">${inner}</div></section>`;
+    return `<section class="p-screen ${cls}"><div class="p-sticky"><header class="p-top">${back ? btn(back === true ? 'back' : back, ic('arrow-left'), 'p-back', 'aria-label="Назад"') : ''}<h1>${title}</h1>${right}</header>${under}</div><div class="p-body">${inner}</div></section>`;
   }
   const dock = inner => `<div class="p-dock">${inner}</div>`;
   const pbtn = (action, label, extra = '', cls = '') => btn(action, label, 'p-btn ' + cls, extra);
@@ -115,7 +115,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     {title: 'Серия растит кэшбэк', text: 'Бейдж за 7 дней: +1% к кэшбэку и заморозка на случай пропуска.',
       art: () => `<div class="o-streak">${badgeArt('bolt', 'big')}${week(7)}<span class="o-pill">+1% к кэшбэку</span></div>`},
     {title: 'Город соревнуется', text: 'Поднимайтесь в рейтинге Якутска — топ-3 недели получает призы.',
-      art: () => `<div class="o-podium"><span class="s2"><b>2</b><small>+200 XP</small></span><span class="s1">${badgeArt('podium')}<b>1</b><small>+300 XP<br>и заморозка</small></span><span class="s3"><b>3</b><small>+100 XP</small></span></div>`}
+      art: () => `<div class="o-podium"><span class="s2"><b>2</b><small>+200 XP</small></span><span class="s1">${badgeArt('podium')}<b>1</b><small>Кэшбэк 10%<br>на неделю</small></span><span class="s3"><b>3</b><small>+100 XP</small></span></div>`}
   ];
   function onboarding(i, {sheet = false} = {}) {
     const s = ONBOARDING[i] || ONBOARDING[0], last = i >= ONBOARDING.length - 1;
@@ -189,7 +189,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   }
   function rankRow() {
     const lb = state().lb, me = lb?.me;
-    return prow({tone: 'violet', icon: 'trophy', title: 'Рейтинг Якутска', sub: !me ? 'Топ-3 недели получает призы' : me.rank <= 3 ? `Вы на ${me.rank}-м месте — приз ваш` : `До топ-3 — ${lb.toTop3} ${plural(lb.toTop3, 'улыбка', 'улыбки', 'улыбок')}`, val: me ? `${me.rank} место` : ''}, {href: 'ranking', chevron: !me});
+    return prow({tone: 'violet', icon: 'trophy', title: 'Рейтинг Якутска', sub: !me ? 'Топ-3 недели получает призы' : me.rank <= 3 ? `Приз ваш — удержите место` : `До топ-3 — ${lb.toTop3} ${plural(lb.toTop3, 'улыбка', 'улыбки', 'улыбок')}`, val: me ? `${me.rank} место` : ''}, {href: 'ranking', chevron: !me});
   }
   function pHome() {
     const st = streak(), i = levelIndex(), points = xp(), nx = R.LEVELS[i + 1];
@@ -370,17 +370,48 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   }
 
   /* ---------- Рейтинг Якутска ---------- */
+  const smileWord = n => plural(n, 'улыбка', 'улыбки', 'улыбок');
+  const daysLeft = t => Math.max(0, Math.ceil((t - Date.now()) / 864e5));
+  const rankTabs = () => `<div class="p-seg" role="tablist">${[['me', state().lb?.city || 'Якутск'], ['cities', 'Города']].map(([id, t]) => btn('ranktab', escapeHTML(t), filters.rank === id ? 'on' : '', `data-id="${id}" role="tab" aria-selected="${filters.rank === id}"`)).join('')}</div>`;
+  const rankTable = top => `<div class="p-table">${top.map(r => `<div class="${r.me ? 'me' : ''}"><b>${r.rank}</b><span><strong>${escapeHTML(r.name)}${r.me ? ' · вы' : ''}</strong><small>серия ${r.streak} ${dayWord(r.streak)}${r.demo ? ' · демо' : ''}</small></span><em>${r.smiles}</em></div>`).join('')}</div>`;
+  const prizeLine = p => [p.rate ? `Кэшбэк ${p.rate}% на неделю` : '', `+${p.xp} XP`].filter(Boolean)[0];
+  // Сколько осталось до приза — самое важное на экране.
+  function rankGoal(lb) {
+    const me = lb.me; if (!me) return '';
+    const [title, sub, pct] = me.rank === 1 ? ['Главный приз ваш', 'Вы на первом месте. Удержите его до понедельника', 100]
+      : me.rank <= 3 ? [`Ваш приз: ${prizeLine(lb.prizes[me.rank - 1])}`, `До первого места ${lb.toFirst} ${smileWord(lb.toFirst)}`, Math.round(me.smiles * 100 / (me.smiles + lb.toFirst))]
+      : [`До приза ${lb.toTop3} ${smileWord(lb.toTop3)}`, `Вы на ${me.rank}-м месте из ${lb.total} · у третьего ${lb.thirdSmiles} ${smileWord(lb.thirdSmiles)}`, Math.round(me.smiles * 100 / (me.smiles + lb.toTop3))];
+    return `<div class="rk-goal"><strong>${title}</strong>${bar(pct)}<small>${sub}</small>${btn('pay', 'Оплатить улыбкой', 'p-btn')}</div>`;
+  }
   function pRanking() {
-    const lb = state().lb, api = window.smileApi, me = lb?.me;
-    if (!api?.session || !lb) return page('Рейтинг Якутска', `<p class="p-lead">${api?.online ? (api.session ? 'Загружаем рейтинг…' : 'Войдите по номеру — и вы появитесь в рейтинге.') : 'Рейтинг появится, когда вернётся связь с сервером.'}</p>${api?.online && !api.session ? btn('serverlogin', 'Войти по номеру', 'p-btn') : ''}`, {back: true});
-    const left = Math.max(0, Math.ceil((lb.endsAt - Date.now()) / 864e5));
-    const citizen = opened(PRIVILEGES.find(p => p[0] === 'citizen'));
-    const under = me ? `<div class="p-rank-me"><b>${me.rank}</b><span><strong>Ваше место</strong><small>${me.smiles} ${plural(me.smiles, 'улыбка', 'улыбки', 'улыбок')} за 7 дней</small></span><em>${me.rank <= 3 ? `Приз: +${lb.prizes[me.rank - 1].xp} XP` : `До топ-3: ${lb.toTop3}`}</em></div>` : '';
-    return page('Рейтинг Якутска', `<div class="p-prizes">${lb.prizes.map((p, i) => `<div class="s${i + 1}"><b>${i + 1}</b><strong>+${p.xp} XP</strong><small>${p.freeze ? 'и заморозка' : 'приз недели'}</small></div>`).join('')}</div>
-      <p class="p-note">До конца недели ${left} ${dayWord(left)}. Считаются оплаты, прошедшие антифрод.</p>
-      <div class="p-table">${lb.top.map(r => `<div class="${r.me ? 'me' : ''}"><b>${r.rank}</b><span><strong>${escapeHTML(r.name)}${r.me ? ' · вы' : ''}</strong><small>серия ${r.streak} ${dayWord(r.streak)}${r.demo ? ' · демо' : ''}</small></span><em>${r.smiles}</em></div>`).join('')}</div>
+    const lb = state().lb, api = window.smileApi;
+    if (!api?.session || !lb) return page('Рейтинг', `<p class="p-lead">${api?.online ? (api.session ? 'Загружаем рейтинг…' : 'Войдите по номеру — и вы появитесь в рейтинге.') : 'Рейтинг появится, когда вернётся связь с сервером.'}</p>${api?.online && !api.session ? btn('serverlogin', 'Войти по номеру', 'p-btn') : ''}`, {back: true});
+    if (filters.city) return pCity();
+    if (filters.rank === 'cities') return pCities();
+    const left = daysLeft(lb.endsAt), [p1, p2, p3] = lb.prizes, citizen = opened(PRIVILEGES.find(p => p[0] === 'citizen'));
+    const small = (n, p, art, cls) => `<div class="${cls}"><b>${n} место</b><strong>+${p.xp} XP</strong><small>${p.freeze ? 'и заморозка' : ''}</small>${badgeArt(art)}</div>`;
+    return page('Рейтинг', `<div class="rk-hero"><span class="rk-chip">1 место · осталось ${left} ${dayWord(left)}</span><h2>${prizeLine(p1)}</h2><p>Во всех точках, плюс ${p1.xp} XP</p>${mascot()}</div>
+      <div class="rk-two">${small(2, p2, 'bolt', 'v')}${small(3, p3, 'sparkle', 'o')}</div>
+      ${rankGoal(lb)}
+      ${rankTable(lb.top)}
       ${list(prow({tone: citizen ? 'green' : 'miss', icon: citizen ? 'shield' : 'lock', title: 'Надёжный гражданин', sub: citizen ? 'Статус получен' : 'Уровень «Айсберг» или серия 14 дней'}, {action: 'privilege', id: 'citizen', chevron: true}))}
-      ${pbtn('pay', 'Оплатить улыбкой')}`, {back: true, under, cls: 'p-rank'});
+      <p class="p-note">Считаются оплаты за 7 дней, прошедшие антифрод.</p>`, {back: true, under: rankTabs()});
+  }
+  // Вкладка «Города»: цветная полоса — улыбки города, нажатие открывает его рейтинг.
+  const CITY_TONE = ['#CDBBF8', '#FFD84D', '#FFB98C', '#F8C9E0', '#BFE0FF'];
+  function pCities() {
+    const d = state().lbCities, me = state().lb?.me;
+    if (!d) return page('Рейтинг', '<p class="p-lead">Загружаем города…</p>', {back: true, under: rankTabs()});
+    const left = daysLeft(d.endsAt), mine = d.cities.find(c => c.city === d.mine), max = d.cities[0]?.smiles || 1;
+    const share = !mine || !me ? '' : `<div class="rk-goal"><strong>Ваш вклад: ${me.smiles} ${smileWord(me.smiles)}</strong>${bar(Math.round(me.smiles * 100 / Math.max(1, mine.smiles)))}<small>из ${mine.smiles}, которые набрал ${escapeHTML(mine.city)} за неделю</small>${btn('pay', 'Добавить улыбку городу', 'p-btn')}</div>`;
+    return page('Рейтинг', `<div class="rk-hero blue"><span class="rk-chip">Осталось ${left} ${dayWord(left)}</span><h2>Битва городов</h2><p>Победителям по +${d.prize} XP каждому</p>${badgeArt('podium')}</div>
+      <div class="rk-cities">${d.cities.map((c, i) => btn('rankcity', `<i style="width:${Math.max(12, Math.round(c.smiles * 100 / max))}%;background:${c.city === d.mine ? '#9FE0AE' : CITY_TONE[i % CITY_TONE.length]}"></i><b>${c.rank}</b><span>${escapeHTML(c.city)}${c.city === d.mine ? ' · ваш' : ''}</span><em>${c.smiles}</em>`, c.city === d.mine ? 'me' : '', `data-id="${escapeHTML(c.city)}" aria-label="${c.rank} место, ${escapeHTML(c.city)}, ${c.smiles} ${smileWord(c.smiles)}. Открыть рейтинг города"`)).join('')}</div>
+      ${share}
+      <p class="p-note">Улыбки всех участников за 7 дней. Соперники — демо.</p>`, {back: true, under: rankTabs()});
+  }
+  function pCity() {
+    const lb = state().lbCity;
+    return page(escapeHTML(filters.city), lb ? `<p class="p-note">Улыбки за 7 дней</p>${rankTable(lb.top)}` : '<p class="p-lead">Загружаем рейтинг…</p>', {back: 'rankcity'});
   }
 
   /* ---------- История ---------- */

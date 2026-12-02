@@ -1,6 +1,7 @@
 /* Controller: рейтинг города, «вы рядом», уведомления и поток событий, Web Push, каталог. */
 'use strict';
 const catalog = require('../../dist/offers.js');
+const R = require('../../dist/rewards.js');
 const DAY = 86400000, MIN = 60000;
 
 module.exports = ({ models, services, limit, now, HttpError, vapid, version, config }) => {
@@ -11,7 +12,13 @@ module.exports = ({ models, services, limit, now, HttpError, vapid, version, con
       museums: geo.museums.map(({ id, name, lat, lon }) => ({ id, name, lat, lon })) }), { auth: false }],
 
     // Рейтинг Якутска: общий для всех аккаунтов, считается из оплат, прошедших антифрод.
-    ['GET', /^\/api\/leaderboard$/, ({ me }) => leaderboard.view(leaderboard.rank(), me?.user.id), { auth: 'optional' }],
+    // ?city=… — рейтинг другого города.
+    ['GET', /^\/api\/leaderboard$/, ({ me, url }) => {
+      const city = url.searchParams.get('city') || me?.user.city || 'Якутск';
+      if (!models.users.cities().includes(city) && city !== 'Якутск') throw new HttpError(404, 'no_city', 'Такого города в рейтинге нет');
+      return leaderboard.view(leaderboard.rank(city), me?.user.id, city);
+    }, { auth: 'optional' }],
+    ['GET', /^\/api\/leaderboard\/cities$/, ({ me }) => ({ cities: leaderboard.cities(), mine: me?.user.city || 'Якутск', prize: R.CITY_PRIZE, endsAt: leaderboard.endsAt() }), { auth: 'optional' }],
 
     /* Геопозиция → «вы рядом». Только с согласия; про одно место — раз в сутки, всего — 3 раза в день.
      * Координаты храним только последние и округлёнными до ~10 м: истории перемещений нет. */

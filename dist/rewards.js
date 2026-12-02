@@ -36,7 +36,9 @@
   };
   const WEEKLY = { title: '3 оплаты за неделю', xp: 120, need: 3, icon: 'calendar', tone: 'violet' };
   const DAILY = ['coffee', 'weekly', 'transport'];
-  const WEEK_PRIZES = [{ xp: 300, freeze: 1 }, { xp: 200, freeze: 0 }, { xp: 100, freeze: 0 }];  // топ-3 рейтинга за неделю
+  const WEEK_PRIZES = [{ xp: 300, rate: 10, freeze: 0 }, { xp: 200, freeze: 1 }, { xp: 100, freeze: 1 }];  // топ-3 рейтинга города за неделю
+  const CITY_PRIZE = 50;  // XP каждому участнику города-победителя
+  const BOOST_DAYS = 7;   // сколько действует приз «кэшбэк на неделю»
 
   /* ---------- Прогресс из событий ---------- */
   const mine = e => !e.refunded && (e.member || 'me') === 'me';
@@ -140,6 +142,8 @@
   // Из чего складывается кэшбэк улыбкой в этой категории: части видны пользователю.
   function rateParts(s, today, category, { smile = false, smileBonus = 2 } = {}, o) {
     if (category === 'utilities') return [];
+    const boost = grants(s, 'boost').find(g => g.day <= today && today < g.day + BOOST_DAYS);
+    if (boost) return [['Приз недели', Math.min(MAX_RATE, boost.amount)]];  // приз заменяет обычный расчёт
     const opt = cashbackOptions(today).find(x => x[0] === category), st = streak(s, today), parts = [];
     parts.push(opt && chosen(s, today).includes(category) ? ['Категория месяца', opt[2]] : ['Базовый', CARD_RATE]);
     if (smile) parts.push(['Терминал улыбки', smileBonus]);
@@ -167,7 +171,7 @@
     return out.sort((a, b2) => b2.pct - a.pct);
   }
 
-  const api = { STREAK, LEVELS, TASKS, WEEKLY, DAILY, WEEK_PRIZES, MAX_RATE, CARD_RATE, plural, dayWord, weekStart, yktDay, mine, full, markedDays, runs, streak, bestStreak, freezesLeft, ledger, xp, levelIndex,
+  const api = { STREAK, LEVELS, TASKS, WEEKLY, DAILY, WEEK_PRIZES, CITY_PRIZE, BOOST_DAYS, MAX_RATE, CARD_RATE, plural, dayWord, weekStart, yktDay, mine, full, markedDays, runs, streak, bestStreak, freezesLeft, ledger, xp, levelIndex,
     weekCount, taskDone, missed, lostStreak, badges, fmtRate, sponsor, monthKey, cashbackOptions, chosen, streakBonus, rateParts, rate, cashbackTotal, cardTotal, next };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.smileRewards = api;

@@ -66,6 +66,25 @@ test('два аккаунта: оплата одного двигает мест
   await app.stop();
 });
 
+test('вкладка «Города»: соревнование городов и рейтинг каждого', async () => {
+  const { app, call, login, pay } = await start({ demoRivals: true });
+  const a = await login('+79001110009', 'Алина');
+  const before = (await call('GET', '/api/leaderboard/cities', null, a.token)).data;
+  assert.equal(before.mine, 'Якутск');
+  assert.ok(before.cities.length >= 5);
+  assert.ok(before.cities.every((c, i) => c.rank === i + 1 && (!i || before.cities[i - 1].smiles >= c.smiles)));
+  await pay(a, 'ykt-coffee-07', 5);
+  const of = d => d.cities.find(c => c.city === 'Якутск').smiles;
+  assert.equal(of((await call('GET', '/api/leaderboard/cities')).data), of(before) + 1, 'улыбка пользователя прибавилась городу');
+  const kzn = (await call('GET', '/api/leaderboard?city=' + encodeURIComponent('Казань'), null, a.token)).data;
+  assert.equal(kzn.city, 'Казань');
+  assert.equal(kzn.me, null);
+  assert.ok(kzn.top.every(r => r.demo));
+  assert.equal((await call('GET', '/api/leaderboard?city=Nowhere')).status, 404);
+  assert.equal((await call('GET', '/api/leaderboard', null, a.token)).data.city, 'Якутск');
+  await app.stop();
+});
+
 test('в рейтинг идут только оплаты, прошедшие антифрод', async () => {
   const { app, call, login, pay } = await start({ demoRivals: false });
   const a = await login('+79001110003', 'Вика');

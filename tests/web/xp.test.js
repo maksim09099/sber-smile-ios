@@ -57,6 +57,14 @@ test('сравнение с картой — только по покупкам,
   assert.equal(R.cardTotal(s, TODAY), 10);
 });
 
+test('приз «кэшбэк 10% на неделю» действует семь дней и не трогает ЖКХ', () => {
+  const s = st([], { grants: [{ id: 1, kind: 'boost', amount: 10, day: TODAY, title: 'x', key: 'prize' }] });
+  assert.equal(R.rate(s, TODAY, 'fuel'), 10);
+  assert.equal(R.rate(s, TODAY + 6, 'fuel'), 10);
+  assert.equal(R.rate(s, TODAY + 7, 'fuel'), 1);
+  assert.equal(R.rate(s, TODAY, 'utilities'), 0);
+});
+
 test('следующая награда: сколько осталось и что даст; ближайшая — первой', () => {
   const s = st([pay(TODAY - 1, 'coffee'), pay(TODAY, 'coffee')]);
   const streakNext = R.next(s, TODAY).find(n => n.id === 'streak');

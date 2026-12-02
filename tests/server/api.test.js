@@ -368,6 +368,8 @@ test('вечером напоминаем о серии один раз, в по
   assert.equal(await reminders.weekPrizes(), 0);
   const p = progress.of(a.models.users.byId(user.id));
   assert.ok(p.ledger.some(e => e.sub === 'Приз рейтинга' && e.xp === 300));
+  assert.ok(p.ledger.some(e => /город-победитель/.test(e.title) && e.xp === 50));
+  assert.equal(progress.cashback(a.models.users.byId(user.id), { category: 'fuel', terminalId: 'ykt-fuel-04', amount: 1000 }).amount, 100, 'приз: 10% во всех точках');
   assert.equal(a.models.notifications.list(user.id)[0].kind, 'prize');
   await a.stop();
 });

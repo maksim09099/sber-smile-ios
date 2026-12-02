@@ -180,7 +180,8 @@ window.smileApi = (function api() {
     openStream, closeStream, enablePush, disablePush, refreshPush, localReminder, onOpen, pushStatus: () => pushState, startGeo, stopGeo, setGeoConsent,
     setPrefs: notifyPrefs => req('PATCH', '/api/me', { notifyPrefs }),
     readNotifications: () => req('POST', '/api/notifications/read', {}),
-    leaderboard: () => req('GET', '/api/leaderboard'),
+    leaderboard: city => req('GET', '/api/leaderboard' + (city ? '?city=' + encodeURIComponent(city) : '')),
+    cities: () => req('GET', '/api/leaderboard/cities'),
     mapStats: () => req('GET', '/api/map/stats'),
     setName: name => req('PATCH', '/api/me', { name }),
     notifications: () => req('GET', '/api/notifications')

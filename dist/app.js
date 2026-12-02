@@ -200,6 +200,7 @@
     if(page==='map')mountBigMap();
     main.querySelectorAll('.mx-filters,.sbd-cards,.sbd-people,.sb-chips').forEach(sideScroll);
     if(page==='sber'||page==='home')maybePauseOffer();
+    if(page!=='ranking'){screens.filters.city='';screens.filters.rank='me';}
     if(page==='ranking'&&page!==lastLbPage)loadLeaderboard();
     lastLbPage=page;
     // Открыли раздел Сбер Улыбки (вкладка «Улыбка», ссылка), а вход ещё не подтверждён — просим улыбнуться.
@@ -272,7 +273,7 @@
   function applyMe(me){
     const fresh=state.userId!==me.user.id&&!state.nickname;
     if(me.state&&fresh){
-      const {events,grants,entered,loggedIn,device,expert,dayOffset,lb,...rest}=me.state;
+      const {events,grants,entered,loggedIn,device,expert,dayOffset,lb,lbCities,lbCity,...rest}=me.state;
       Object.assign(state,rest);
     }
     Object.assign(state,{userId:me.user.id,events:me.payments,grants:me.grants,dayOffset:me.user.dayOffset,unread:me.unread,notifyPrefs:me.user.notifyPrefs,geoNotify:me.user.notifyGeo,bioMethod:me.user.biometricsMethod});
@@ -288,11 +289,19 @@
     startServices();
   }
   // Рейтинг Якутска с сервера: общий для всех аккаунтов.
-  let lbAt=0;
+  let lbAt=0,lbStale=false;
   async function loadLeaderboard(force){
     if(!api.online||(!force&&Date.now()-lbAt<1500))return;
     lbAt=Date.now();
-    try{state.lb=await api.leaderboard();if(!modal.open&&['ranking','home','quests'].includes(currentPage()))render();}catch{}
+    const {rank,city}=screens.filters,open=currentPage()==='ranking';
+    try{
+      const [lb,cities,other]=await Promise.all([api.leaderboard(),open&&rank==='cities'?api.cities():null,open&&city?api.leaderboard(city):null]);
+      state.lb=lb;
+      if(cities)state.lbCities=cities;
+      if(other&&city===screens.filters.city)state.lbCity=other;
+      if(!['ranking','home','quests'].includes(currentPage()))return;
+      if(modal.open)lbStale=true;else render();  // под открытой шторкой обновим, когда её закроют
+    }catch{}
   }
   /* ---------- 3D-карта (вкладка «Карта»): MapLibre, улицы с объёмными домами или спутник ---------- */
   let bigMap = null, bigCam = null, mapStyle = 'streets', mapMarkers = [], mapCounts = {}, mapLib = null;
@@ -795,6 +804,7 @@
     leaveRegistration();
     modal.classList.remove('fx-success', 'fx-wait');
     payPartner = null;
+    if (lbStale) { lbStale = false; render(); }
     if (laterNote) { const n = laterNote; laterNote = null; setTimeout(() => inApp(n), 300); }
     game = null;
     if (lastFocus?.isConnected) lastFocus.focus();
@@ -1034,6 +1044,8 @@
       /* ---------- Экраны из макета Figma ---------- */
       case 'skip': nav('sber'); break;
       case 'hidebanner': state.smileBannerHidden=true; persist(); render(); break;
+      case 'ranktab': screens.filters.rank=id; screens.filters.city=''; render(); loadLeaderboard(true); break;
+      case 'rankcity': screens.filters.city=id||''; state.lbCity=null; render(); main.querySelector('.fx-scroll').scrollTop=0; loadLeaderboard(true); break;
       case 'back': if(history.length>1)history.back();else nav('home'); break;
       case 'questmode': screens.filters.quest=id; render(); break;
       case 'paytask':{

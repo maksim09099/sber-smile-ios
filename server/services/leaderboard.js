@@ -27,13 +27,21 @@ module.exports = ({ models, now }) => {
     return list;
   }
 
+  const endsAt = () => (R.weekStart(R.yktDay(now())) + 7) * DAY - 9 * 3600e3;  // понедельник 00:00 по Якутску
+
+  // Соревнование городов: сумма улыбок участников за 7 дней.
+  function cities() {
+    const all = models.users.cities().map(city => { const people = rank(city).filter(r => r.smiles > 0); return { city, smiles: people.reduce((n, r) => n + r.smiles, 0), people: people.length }; })
+      .filter(c => c.people).sort((a, b) => b.smiles - a.smiles || a.city.localeCompare(b.city, 'ru'));
+    return all.map((c, i) => ({ ...c, rank: i + 1 }));
+  }
+
   function view(list, meId, city = 'Якутск') {
-    const me = list.find(r => r.id === meId), third = list[2];
-    const week = R.weekStart(R.yktDay(now()));
+    const me = list.find(r => r.id === meId), first = list[0], third = list[2];
+    const gap = r => me && r ? Math.max(0, r.smiles - me.smiles + (r.streak >= me.streak ? 1 : 0)) : 0;  // сколько улыбок нужно, чтобы обойти
     return {
       city, updatedAt: now(), total: list.length, prizes: R.WEEK_PRIZES,
-      endsAt: (week + 7) * DAY - 9 * 3600e3,  // понедельник 00:00 по Якутску
-      toTop3: me && me.rank > 3 && third ? third.smiles - me.smiles + (third.streak >= me.streak ? 1 : 0) : 0,
+      endsAt: endsAt(), toTop3: me && me.rank > 3 ? gap(third) : 0, toFirst: me && me.rank > 1 ? gap(first) : 0, thirdSmiles: third?.smiles || 0,
       me: me ? { rank: me.rank, smiles: me.smiles, streak: me.streak, name: me.name } : null,
       top: list.slice(0, 20).map(r => ({ rank: r.rank, name: r.name, smiles: r.smiles, streak: r.streak, demo: r.demo, me: r.id === meId }))
     };
@@ -47,5 +55,5 @@ module.exports = ({ models, now }) => {
     return { from: mine.before, to: mine.after, passed };
   }
 
-  return { rank, view, overtaken };
+  return { rank, view, cities, endsAt, overtaken };
 };

@@ -105,7 +105,7 @@ function renderLive() {
   if (!$('#stats')) return;
   $('#stats').innerHTML = [[p.xp, 'XP'], [`${p.level} · ${esc(p.levelName)}`, 'уровень'], [p.streak, 'дней серии'], [p.freezes, 'заморозок'], [`${p.cashback} ₽`, 'кэшбэк за 30 дней'], [d.rank ? `#${d.rank}` : '—', 'в рейтинге']].map(([b, s]) => `<div><b>${b}</b><small>${s}</small></div>`).join('');
   table('#u-pay', [['Время', x => dt(x.ts)], ['Точка', x => esc(x.partner)], ['Сумма', x => x.amount + ' ₽'], ['Кэшбэк', x => `${x.cashback} ₽ · ${String(x.cashbackRate).replace('.', ',')}%`], ['Антифрод', verdict], ['', x => x.refunded ? '' : `<button class="ghost" data-do="refund" data-v="${esc(x.id)}">Возврат</button>`]], d.payments);
-  table('#u-grants', [['Время', g => dt(g.createdAt)], ['Что', g => ({ xp: 'Опыт', cashback: 'Кэшбэк', freeze: 'Заморозка', task: 'Задание', rating: 'Рейтинг' })[g.kind]], ['Сколько', g => g.amount], ['За что', g => esc(g.title), true], ['', g => `<button class="ghost" data-do="ungrant" data-v="${g.id}">Отменить</button>`]], d.grants);
+  table('#u-grants', [['Время', g => dt(g.createdAt)], ['Что', g => ({ xp: 'Опыт', cashback: 'Кэшбэк', freeze: 'Заморозка', boost: 'Кэшбэк недели, %', task: 'Задание', rating: 'Рейтинг' })[g.kind]], ['Сколько', g => g.amount], ['За что', g => esc(g.title), true], ['', g => `<button class="ghost" data-do="ungrant" data-v="${g.id}">Отменить</button>`]], d.grants);
 }
 
 async function load() {

@@ -32,7 +32,7 @@ module.exports = ({ models, now, HttpError, services }) => {
     ['PUT', /^\/api\/me\/state$/, ({ me, body }) => {
       const state = body.state;
       if (!state || typeof state !== 'object' || Array.isArray(state)) throw new HttpError(400, 'bad_state', 'Нужен объект state');
-      const { events, grants, expert, dayOffset, lb, ...rest } = state;  // оплаты, начисления и рейтинг — только с сервера
+      const { events, grants, expert, dayOffset, lb, lbCities, lbCity, ...rest } = state;  // оплаты, начисления и рейтинг — только с сервера
       const json = JSON.stringify(rest);
       if (json.length > 64 * 1024) throw new HttpError(413, 'too_large', 'Слишком большой прогресс');
       models.users.setState(me.user.id, json, now());
