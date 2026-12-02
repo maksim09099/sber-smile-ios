@@ -51,6 +51,12 @@ test('кэшбэк складывается из видимых частей и 
   assert.equal(R.rate(month, TODAY, 'coffee', { smile: true }), 10);
 });
 
+test('сравнение с картой — только по покупкам, за которые начислен кэшбэк', () => {
+  const s = st([pay(TODAY, 'coffee', { amount: 1000, cashback: 70, cashbackRate: 7 }), pay(TODAY - 1, 'coffee', { amount: 5000 })]);
+  assert.equal(R.cashbackTotal(s, TODAY), 70);
+  assert.equal(R.cardTotal(s, TODAY), 10);
+});
+
 test('следующая награда: сколько осталось и что даст; ближайшая — первой', () => {
   const s = st([pay(TODAY - 1, 'coffee'), pay(TODAY, 'coffee')]);
   const streakNext = R.next(s, TODAY).find(n => n.id === 'streak');

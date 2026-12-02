@@ -161,9 +161,9 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   const bell = () => `<button class="p-bell" data-action="updates" aria-label="Уведомления">${ic('bell')}${state().unread ? `<b>${Math.min(99, state().unread)}</b>` : ''}</button>`;
   function benefitCard() {
     const s = state(), sum = R.cashbackTotal(s, today()), card = R.cardTotal(s, today());
-    if (!paidEvents().length && !sum) return `<button class="p-benefit" data-action="benefit"><small>Кэшбэк улыбкой</small><strong>до ${R.MAX_RATE}%</strong><span>Картой — ${R.CARD_RATE}%. Заплатите улыбкой первый раз.</span></button>`;
+    if (!sum) return `<button class="p-benefit" data-action="benefit"><small>Кэшбэк улыбкой</small><strong>до ${R.MAX_RATE}%</strong><span>Картой — ${R.CARD_RATE}%. ${paidEvents().length ? 'Начислим за следующую оплату.' : 'Заплатите улыбкой первый раз.'}</span></button>`;
     return `<button class="p-benefit" data-action="benefit"><small>Кэшбэк улыбкой за 30 дней</small><strong>${fmt(sum)} ₽</strong>
-      <span class="p-vs"><i style="width:100%"></i><em>улыбкой</em></span><span class="p-vs low"><i style="width:${sum ? Math.max(4, Math.min(100, Math.round(card * 100 / sum))) : 4}%"></i><em>картой было бы ${fmt(card)} ₽</em></span></button>`;
+      <span class="p-vs"><i style="width:100%"></i><em>улыбкой</em></span><span class="p-vs low"><i style="width:${sum ? Math.max(4, Math.min(100, Math.round(card * 100 / sum))) : 4}%"></i><em>картой за те же покупки ${fmt(card)} ₽</em></span></button>`;
   }
   function nextCard(n = R.next(state(), today(), opts())[0]) {
     if (!n) return '';
@@ -264,7 +264,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       <h2 id="sheet-title">Посмотрите в терминал</h2><p>${text[1]}</p>
       ${p ? `<div class="p-wait-at"><strong>${escapeHTML(p.name)}</strong><span>кэшбэк ${fmtRate(partnerRate(p))}%</span></div>` : ''}
       <span class="p-live" role="status"><i></i>${text[0]}</span>
-      ${status === 'login' ? btn('serverlogin', 'Войти по номеру', 'p-btn') : status === 'offline' ? btn('payretry', 'Проверить связь', 'p-btn') : '<a class="p-btn p-btn-light" href="#map">Где платить рядом</a>'}
+      ${status === 'login' ? btn('serverlogin', 'Войти по номеру', 'p-btn') : status === 'offline' ? btn('payretry', 'Проверить связь', 'p-btn') : btn('map', 'Где платить рядом', 'p-btn p-btn-light')}
       <small class="p-env">Тестовая среда: деньги не списываются</small></section>`;
   }
   const RULE_TEXT = {

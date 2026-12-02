@@ -198,6 +198,7 @@
     if(['map','smilepay','ranking'].includes(page)&&!state.seen?.[page]){state.seen={...state.seen,[page]:true};persist();}  // «Первые шаги»
     if(page==='smilepay')mountMap();
     if(page==='map')mountBigMap();
+    main.querySelectorAll('.mx-filters,.sbd-cards,.sbd-people,.sb-chips').forEach(sideScroll);
     if(page==='sber'||page==='home')maybePauseOffer();
     if(page==='ranking'&&page!==lastLbPage)loadLeaderboard();
     lastLbPage=page;
@@ -308,6 +309,34 @@
       const s = document.createElement('script'); s.src = 'maplibre-gl.js'; s.onload = ok; s.onerror = () => { mapLib = null; fail(); }; document.head.appendChild(s);
     });
     return mapLib;
+  }
+  // Горизонтальные ленты на ноутбуке: колесо мыши и перетаскивание (пальцем на телефоне листается само).
+  function sideScroll(el) {
+    let from = null, moved = false;
+    el.addEventListener('wheel', e => {
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, max = el.scrollWidth - el.clientWidth;
+      if (max <= 0 || (d < 0 && el.scrollLeft <= 0) || (d > 0 && el.scrollLeft >= max - 1)) return;  // край — прокручивается страница
+      e.preventDefault();
+      el.scrollLeft += d;
+    }, {passive: false});
+    el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) { from = {x: e.clientX, left: el.scrollLeft}; moved = false; } });
+    el.addEventListener('pointermove', e => {
+      if (!from) return;
+      if (e.buttons !== 1) { from = null; return; }
+      if (Math.abs(e.clientX - from.x) > 5) moved = true;
+      if (moved) el.scrollLeft = from.left - (e.clientX - from.x);
+    });
+    for (const t of ['pointerup', 'pointerleave']) el.addEventListener(t, () => { from = null; });
+    el.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);  // перетащили — это не нажатие
+    el.addEventListener('dragstart', e => e.preventDefault());
+  }
+  // После фильтра показываем все найденные точки, а не пустое место карты.
+  function showFiltered() {
+    const pts = screens.mapFiltered(screens.filters.map);
+    if (!bigMap || !pts.length) return;
+    const b = new window.maplibregl.LngLatBounds();
+    for (const p of pts) b.extend([p.lon, p.lat]);
+    bigMap.fitBounds(b, {padding: {top: 190, bottom: 230, left: 50, right: 90}, maxZoom: 15.5, pitch: 45, bearing: bigMap.getBearing(), duration: reducedMotion() ? 0 : 900});
   }
   function dropBigMap() {
     if (!bigMap) return;
@@ -915,8 +944,12 @@
         notify(mapStyle === 'satellite' ? 'Спутник' : 'Улицы в 3D'); break;
       case 'mapfilter':
         screens.filters.map = id;
-        document.querySelectorAll('.mx-filters button').forEach(b => { const on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-        addMapMarkers(); break;
+        document.querySelectorAll('.mx-filters button').forEach(b => {
+          const on = b.dataset.id === id;
+          b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+          if (on) { const box = b.parentElement; box.scrollTo({left: b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: reducedMotion() ? 'auto' : 'smooth'}); }
+        });
+        addMapMarkers(); showFiltered(); break;
       case 'maplist': show('Где платить улыбкой', screens.mapListSheet(screens.filters.map)); break;
       case 'mappoint': {
         const p = screens.mapFiltered('all').find(x => x.id === id);

@@ -394,6 +394,7 @@ html #sheet .p-result h2{padding:0!important;text-align:center}
 .mx-head header span{color:var(--text2);font:500 15px/20px var(--p-font)}
 .mx-filters{display:flex;gap:8px;overflow-x:auto;padding:2px 16px;scrollbar-width:none}
 .mx-filters::-webkit-scrollbar{display:none}
+@media(hover:hover){.mx-filters,.sbd-cards,.sbd-people{cursor:grab;user-select:none}.mx-filters:active,.sbd-cards:active,.sbd-people:active{cursor:grabbing}}
 .fx-app .mx-filters button{flex:none;min-height:38px;padding:8px 14px;border-radius:11px;background:var(--soft);color:var(--ink);font:500 14px/20px var(--p-font)}
 .fx-app .mx-filters button.on{background:var(--green-btn);color:#fff}
 .mx-btns{position:absolute;z-index:2;right:12px;bottom:calc(var(--nav) + 84px);display:flex;flex-direction:column;gap:8px}

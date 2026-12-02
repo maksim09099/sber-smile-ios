@@ -153,7 +153,8 @@
   const monthEvents = (s, today) => s.events.filter(e => e.ts && !e.refunded && (e.member || 'me') === 'me' && e.day > today - 30);
   const cashbackTotal = (s, today) => monthEvents(s, today).reduce((n, e) => n + (e.cashback || 0), 0) +
     grants(s, 'cashback').filter(g => g.day > today - 30).reduce((n, g) => n + g.amount, 0);
-  const cardTotal = (s, today) => monthEvents(s, today).filter(e => e.category !== 'utilities').reduce((n, e) => n + Math.round(e.amount * CARD_RATE / 100), 0);
+  // Сравнение с картой — по тем же покупкам, за которые начислен кэшбэк улыбкой.
+  const cardTotal = (s, today) => monthEvents(s, today).filter(e => e.cashbackRate > 0).reduce((n, e) => n + Math.round(e.amount * CARD_RATE / 100), 0);
 
   /* ---------- Следующая награда: что ближе всего ---------- */
   function next(s, today, o) {
