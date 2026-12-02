@@ -7,7 +7,7 @@
   if (!boot.has('embed') && window.top === window && matchMedia('(min-width: 760px)').matches) {
     boot.set('embed', '1');
     document.documentElement.classList.add('device-host');
-    document.body.innerHTML = `<main class="device-stage"><div class="device"><iframe title="Сбер Улыбка — прототип" src="${location.pathname}?${boot}${location.hash}" allow="camera; microphone; geolocation"></iframe><span class="device-island" aria-hidden="true"></span><span class="device-time" aria-hidden="true">9:41</span></div></main>`;
+    document.body.innerHTML = `<main class="device-stage"><div class="device"><iframe title="Сбер Улыбка" src="${location.pathname}?${boot}${location.hash}" allow="camera; microphone; geolocation"></iframe><span class="device-island" aria-hidden="true"></span><span class="device-time" aria-hidden="true">9:41</span></div></main>`;
     return;
   }
   if (boot.has('embed') || window.top !== window) document.documentElement.classList.add('embed');
@@ -213,7 +213,7 @@
     out.textContent=phoneDigits?screens.phoneText(phoneDigits):'900 000-00-00';
     out.classList.toggle('demo',!phoneDigits);
     const hint=$('#phone-hint');
-    if(hint)hint.textContent=!phoneDigits?'Демонстрационный номер':phoneDigits.length===10?'Номер введён':'Введите 10 цифр';
+    if(hint)hint.textContent=!phoneDigits?'Введите номер или нажмите «Продолжить»':phoneDigits.length===10?'Номер введён':'Введите 10 цифр';
     const next=main.querySelector('[data-action=phonenext]');
     if(next)next.disabled=!!phoneDigits&&phoneDigits.length!==10;
   }
@@ -249,7 +249,7 @@
       <input id="otp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required value="${r.devCode||''}">
       <label class="form-label" for="otp-name">Как вас зовут (видно в рейтинге города)</label>
       <input id="otp-name" name="name" maxlength="40" autocomplete="given-name" placeholder="Например, Алина" value="${escapeHTML(state.nickname||'')}">
-      <p class="small-note" id="otp-status" role="status">${r.devCode?'Демо: СМС-шлюза в прототипе нет, поэтому сервер вернул код — он уже подставлен.':'Введите код из прошлого СМС или запросите новый через 30 секунд.'}</p>
+      <p class="small-note" id="otp-status" role="status">${r.devCode?'Код подставлен автоматически.':'Введите код из прошлого СМС или запросите новый через 30 секунд.'}</p>
       <button class="p-btn">Подтвердить</button></form>`);
   }
   async function verifyCode(code,name){
@@ -483,7 +483,7 @@
     show('Аккаунт и данные',`<div class="fx-rows">
       ${screens.row({tone:'blue',icon:'call',title:escapeHTML(me.user.phone),sub:'Аккаунт на сервере с '+when(me.user.createdAt)})}
       ${screens.row({tone:'green',icon:'doc',title:'История оплат',sub:`На сервере: ${me.payments.length}`,href:'txs'})}
-      ${screens.row({tone:'violet',icon:'face',title:'Биометрия',sub:me.user.biometricsAt?(me.user.biometricsMethod==='test'?'Тестовая, ':'Пройдена ')+when(me.user.biometricsAt)+' · снимков лица нет':'Не пройдена'})}
+      ${screens.row({tone:'violet',icon:'face',title:'Биометрия',sub:me.user.biometricsAt?(me.user.biometricsMethod==='test'?'Подтверждена администратором ':'Пройдена ')+when(me.user.biometricsAt)+' · снимков лица нет':'Не пройдена'})}
       </div><h3 class="group-title">Где выполнен вход</h3><div class="fx-rows">
       ${list.map(x=>screens.row({tone:'grey',icon:'lock',title:(x.current?'Это устройство':'Другое устройство')+' · IP '+escapeHTML(x.ip||'—'),sub:'Активность: '+when(x.lastSeenAt)})).join('')}
       </div>${btn('switchaccount','Выйти и войти в другой аккаунт','p-btn p-btn-light')}${btn('deleteacc','Удалить мои данные с сервера','textbtn danger')}`);
@@ -498,7 +498,7 @@
     speechSynthesis.speak(u);
   }
   function bankPage(){
-    return `<section><h1 class="screen-title">Способы оплаты</h1><div class="bank-wallet"><small>СберБанк Онлайн · концепт</small><h2>Кошелёк</h2><div><a href="#smile">${icon('scan')}Оплата улыбкой</a><a href="${qrInfo}" target="_blank" rel="noopener">${icon('qr')}По QR</a></div></div><div class="menu-group">${btn('opensetup',icon('camera')+' Регистрация биометрии','menu-row')}${btn('map',icon('map')+' Места на карте','menu-row')}</div></section>`;
+    return `<section><h1 class="screen-title">Способы оплаты</h1><div class="bank-wallet"><small>СберБанк Онлайн</small><h2>Кошелёк</h2><div><a href="#smile">${icon('scan')}Оплата улыбкой</a><a href="${qrInfo}" target="_blank" rel="noopener">${icon('qr')}По QR</a></div></div><div class="menu-group">${btn('opensetup',icon('camera')+' Регистрация биометрии','menu-row')}${btn('map',icon('map')+' Места на карте','menu-row')}</div></section>`;
   }
   function partnerSheet(id) {
     const p = catalog.partners.find(x => x.id === id);
@@ -615,12 +615,12 @@
     persist();
     close();
     nav('home');
-    notify(how === 'test' ? 'Тестовая биометрия: вход подтверждён' : 'Вход выполнен улыбкой');
+    notify(how === 'test' ? 'Вход подтверждён' : 'Вход выполнен улыбкой');
   }
   function gosSheet(id) {
     const item = bank.gosList.find(g => g[0] === id);
     if (!item) return;
-    show(item[1], `<p class="p-lead">${item[2]}</p><p class="p-result-sum">${screens.fmt(item[3])} ₽</p><p class="p-note">Подтвердите улыбкой вместо кода из СМС. Тестовый платёж: деньги не списываются.</p>${btn('gosconfirm', 'Подтвердить улыбкой', 'p-btn', `data-id="${id}"`)}`);
+    show(item[1], `<p class="p-lead">${item[2]}</p><p class="p-result-sum">${screens.fmt(item[3])} ₽</p><p class="p-note">Подтвердите улыбкой вместо кода из СМС.</p>${btn('gosconfirm', 'Подтвердить улыбкой', 'p-btn', `data-id="${id}"`)}`);
   }
   // Подтверждение — настоящая проверка камерой (лицо в кадре → улыбка), затем платёж уходит на сервер.
   async function gosConfirm(id) {
@@ -779,7 +779,7 @@
       }
       persist();
       render();
-      if (test) { close(); notify('Тестовая биометрия: вход подтверждён'); }
+      if (test) { close(); notify('Вход подтверждён'); }
       else if (mode === 'enter') notify('Биометрия подтверждена');
     };
     bioDone = done;
@@ -1100,7 +1100,7 @@
         if(o)show('Давно не виделись',`<p>${escapeHTML(state.pauseOffer.message)}</p><p><b>${escapeHTML(o.title)}.</b> ${escapeHTML(o.terms)}</p>${btn('pay','Оплатить улыбкой','p-btn')}`);break;
       }
       case 'privacy':
-        show('Данные и камера','<p>При открытии камеры браузер запрашивает разрешение. Подсказки работают на устройстве. Видео, звук с микрофона и координаты лица не сохраняются. При выходе камера выключается.</p><p>На сервере Сбер Улыбки хранятся аккаунт (номер телефона), сессии входа с IP, история оплат с решением антифрода и прогресс. От биометрии — только отметка «пройдена». Геопозиция — только последняя и только с согласия. Удалить всё можно в «Аккаунт и данные».</p><p class="small-note">Тестовая среда: оплаты тестовые, деньги не списываются. Настоящая биометрия и карта подключаются в Сбере.</p>'+btn('close','Понятно','primary block'));break;
+        show('Данные и камера','<p>При открытии камеры браузер запрашивает разрешение. Подсказки работают на устройстве. Видео, звук с микрофона и координаты лица не сохраняются. При выходе камера выключается.</p><p>На сервере Сбер Улыбки хранятся аккаунт (номер телефона), сессии входа с IP, история оплат с решением антифрода и прогресс. От биометрии — только отметка «пройдена». Геопозиция — только последняя и только с согласия. Удалить всё можно в «Аккаунт и данные».</p><p class="small-note">Прототип команды POLAR X: деньги не списываются. Биометрия и карта подключаются в Сбере.</p>'+btn('close','Понятно','primary block'));break;
       case 'editname':
         show('Профиль',`<form id="profile-name"><label class="form-label" for="nickname">Как к вам обращаться?</label><input id="nickname" name="nickname" maxlength="22" value="${screens.name()}" required autocomplete="off"><label class="form-label" for="email">Эл. почта</label><input id="email" name="email" type="email" maxlength="60" value="${escapeHTML(state.email||'')}" autocomplete="off" placeholder="Необязательно"><p class="small-note">Телефон ${escapeHTML(state.phone||'')} привязан к Сбер ID и меняется в банке.</p><button class="primary block">Сохранить</button></form>`);break;
       case 'choosecard':
@@ -1142,7 +1142,7 @@
         if ((id === '45-59' || id === '60+') && !state.simpleMode) { state.simpleMode = true; notify('Включили простой режим — его можно выключить в профиле'); }
         persist(); close(); render(); break;
       case 'bonustarget':
-        show('Куда направлять бонусы', `<p class="muted">Не только игровые рубли: бонусы могут работать на твои цели или помогать другим.</p><div class="menu-group">${[['game','Игровой счёт','Копить на уровни и награды'],['savings','Накопительный счёт','Небольшая сумма к сбережениям'],['charity','Благотворительный фонд','Каждая улыбка помогает']].map(([k, t, d]) => btn('setbonus', `<span><strong>${t}</strong><small>${d}</small></span>${(state.bonusTarget || 'game') === k ? icon('check') : ''}`, 'menu-row', `data-id="${k}"`)).join('')}</div><p class="small-note">В демо суммы условные.</p>`);
+        show('Куда направлять бонусы', `<p class="muted">Не только игровые рубли: бонусы могут работать на твои цели или помогать другим.</p><div class="menu-group">${[['game','Игровой счёт','Копить на уровни и награды'],['savings','Накопительный счёт','Небольшая сумма к сбережениям'],['charity','Благотворительный фонд','Каждая улыбка помогает']].map(([k, t, d]) => btn('setbonus', `<span><strong>${t}</strong><small>${d}</small></span>${(state.bonusTarget || 'game') === k ? icon('check') : ''}`, 'menu-row', `data-id="${k}"`)).join('')}</div>`);
         break;
       case 'setbonus':
         state.bonusTarget = id; persist(); close(); render(); notify('Сохранено'); break;

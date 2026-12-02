@@ -60,7 +60,7 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
     return `<section class="sb-page"><h1 class="sb-title">Накопления</h1>
       <div class="sb-panel"><small>Накопительный счёт •• 9081</small><strong class="sb-big">12 400 ₽</strong><small>7% годовых</small></div>
       <div class="sb-list">${btn('bonustarget', `<span class="sb-row-icon green">${icon('smile')}</span><span class="sb-row-main"><strong>Бонусы за улыбки</strong><small>${target}</small></span><b>›</b>`, 'sb-row')}</div>
-      <p class="sb-note">Можно направлять бонусы Сбер Улыбки на накопления или в фонд. Суммы в демо условные.</p></section>`;
+      <p class="sb-note">Можно направлять бонусы Сбер Улыбки на накопления или в фонд.</p></section>`;
   }
 
   const gosList = [
@@ -76,7 +76,7 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
       <div class="sb-chips"><span>Все</span><span>ЖКХ</span><span>Налоги</span><span>Штрафы</span></div>
       <h2 class="sb-sub">Начисления</h2>
       <div class="sb-list">${gosList.map(([id, title, sub, sum, tone]) => btn('gospay', `<span class="sb-row-icon ${tone}">${icon(id === 'gos-tax' || id === 'gos-fine' ? 'flag' : 'home')}</span><span class="sb-row-main"><strong>${title}</strong><small>${sub}</small></span><span class="sb-row-sum">${fmt(sum)} ₽</span>`, 'sb-row', `data-id="${id}"`)).join('')}</div>
-      <p class="sb-note">Подтверждение улыбкой вместо СМС-кода. Начисления — демо, в продукте их передадут Госуслуги.</p></section>`;
+      <p class="sb-note">Подтверждение улыбкой вместо СМС-кода.</p></section>`;
   }
 
   function historyPage() {

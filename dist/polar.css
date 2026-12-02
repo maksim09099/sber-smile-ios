@@ -85,7 +85,6 @@ div.p-row{cursor:default!important}
 .p-bar{display:block;height:6px;border-radius:3px;background:#D9E6DC;overflow:hidden}
 .p-bar em{display:block;height:100%;border-radius:3px;background:var(--green);transition:width .4s}
 .p-verdict.full{color:var(--green-dark)}.p-verdict.streak{color:var(--amber)}.p-verdict.none{color:var(--text2)}
-.p-test{display:inline-block;padding:1px 8px;border-radius:7px;background:var(--amber-soft);color:var(--amber);font:600 12px/18px var(--p-font)}
 
 /* ---------- Главная ---------- */
 .fx-app .p-bell{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;margin-right:-8px}

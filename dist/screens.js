@@ -102,7 +102,6 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   }
   const row = r => prow(r, r);
   const list = inner => `<div class="p-list">${inner}</div>`;
-  const testTag = () => '<span class="p-test">Тест</span>';
   const greeting = () => { const h = new Date().getHours(); return h < 6 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
 
   /* ---------- Знакомство: 4 экрана до входа. Одна мысль — одна картинка ---------- */
@@ -150,7 +149,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
 
   function pPhone(digits = '') {
     return page('Вход', `<div class="p-field"><small>Номер телефона</small><b>+7 <span id="phone-digits"${digits ? '' : ' class="demo"'}>${digits ? phoneText(digits) : '900 000-00-00'}</span><i class="fx-caret"></i></b></div>
-      <small class="p-hint" id="phone-hint">${digits ? (digits.length === 10 ? 'Номер введён' : 'Введите 10 цифр') : 'Можно войти с демонстрационным номером'}</small>
+      <small class="p-hint" id="phone-hint">${digits ? (digits.length === 10 ? 'Номер введён' : 'Введите 10 цифр') : 'Введите номер или нажмите «Продолжить»'}</small>
       ${pbtn('phonenext', 'Продолжить', digits && digits.length !== 10 ? 'disabled' : '')}
       <p class="p-legal">Продолжая, вы принимаете условия сервиса и обработки данных.</p>
       <div class="p-keypad" role="group" aria-label="Цифровая клавиатура">${keypadKeys.map(([k, letters]) => !k ? '<span></span>' : k === 'del' ? btn('phonedel', ic('backspace'), 'p-key', 'aria-label="Стереть"') : btn('phonekey', `${k}${letters ? `<small>${letters}</small>` : ''}`, 'p-key', `data-id="${k}"`)).join('')}</div>`,
@@ -212,7 +211,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     const parts = partnerParts(best.p);
     return `<h2 id="sheet-title">Откуда кэшбэк</h2><p class="p-lead">${escapeHTML(best.p.name)} — ${fmtRate(best.r)}%</p>
       <div class="p-parts">${parts.map(([t, v]) => `<div><span>${t}</span><b>+${fmtRate(v)}%</b></div>`).join('')}<div class="sum"><span>Улыбкой</span><b>${fmtRate(best.r)}%</b></div><div class="crd"><span>Картой</span><b>${R.CARD_RATE}%</b></div></div>
-      <p class="p-note">Максимум ${R.MAX_RATE}%. Тестовая среда: настоящий кэшбэк начисляет банк.</p>
+      <p class="p-note">Максимум ${R.MAX_RATE}%.</p>
       ${btn('cashback', 'Выбрать категории месяца', 'p-btn')}`;
   }
 
@@ -264,8 +263,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       <h2 id="sheet-title">Посмотрите в терминал</h2><p>${text[1]}</p>
       ${p ? `<div class="p-wait-at"><strong>${escapeHTML(p.name)}</strong><span>кэшбэк ${fmtRate(partnerRate(p))}%</span></div>` : ''}
       <span class="p-live" role="status"><i></i>${text[0]}</span>
-      ${status === 'login' ? btn('serverlogin', 'Войти по номеру', 'p-btn') : status === 'offline' ? btn('payretry', 'Проверить связь', 'p-btn') : btn('map', 'Где платить рядом', 'p-btn p-btn-light')}
-      <small class="p-env">Тестовая среда: деньги не списываются</small></section>`;
+      ${status === 'login' ? btn('serverlogin', 'Войти по номеру', 'p-btn') : status === 'offline' ? btn('payretry', 'Проверить связь', 'p-btn') : btn('map', 'Где платить рядом', 'p-btn p-btn-light')}</section>`;
   }
   const RULE_TEXT = {
     min_amount: 'Покупка меньше 100 ₽ продлевает серию, но не даёт опыт.',
@@ -290,7 +288,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       <div class="p-result-ok" aria-hidden="true">${ic('check')}</div>
       <h2 id="sheet-title">${who ? `${escapeHTML(who)}: оплата прошла` : 'Оплата прошла'}</h2>
       <p class="p-result-sum">${fmt(e.amount)} ₽</p>
-      <p class="p-result-where">${escapeHTML(e.partner || '')} · ${when} ${e.source === 'bank' ? '' : testTag()}</p>
+      <p class="p-result-where">${escapeHTML(e.partner || '')} · ${when}</p>
       ${badge ? `<div class="p-newbadge">${badgeArt(badge.art)}<span><small>Новый бейдж</small><strong>${escapeHTML(badge.sub.replace(/^Бейдж «|»$/g, ''))}</strong></span></div>` : ''}
       ${items.length ? `<div class="p-got">${items.map(([i, t, d]) => `<div>${ic(i)}<span><strong>${t}</strong><small>${d}</small></span></div>`).join('')}</div>`
         : `<div class="p-nogot"><strong>Награда не начислена</strong><span>${RULE_TEXT[e.rule] || escapeHTML(e.reason || '')} Сама оплата прошла.</span></div>`}
@@ -317,7 +315,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     const p = PRIVILEGES.find(x => x[0] === id);
     if (!p) return null;
     const need = R.LEVELS[p[6]], left = need.at - xp(), open = opened(p);
-    return {title: p[3], html: `<p class="p-lead">${p[5]}</p>${open ? '<p class="p-ok">Доступно на вашем уровне</p>' : bar(Math.round(xp() * 100 / need.at)) + `<p class="p-note">Ещё ${fmt(left)} XP до уровня «${need.name}»</p>`}<p class="p-note">${id === 'max' ? 'Уже действует в тестовой среде.' : 'Услугу подключает банк — в тестовой среде показано описание.'}</p>${btn('close', 'Понятно', 'p-btn')}`};
+    return {title: p[3], html: `<p class="p-lead">${p[5]}</p>${open ? '<p class="p-ok">Доступно на вашем уровне</p>' : bar(Math.round(xp() * 100 / need.at)) + `<p class="p-note">Ещё ${fmt(left)} XP до уровня «${need.name}»</p>`}<p class="p-note">${id === 'max' ? 'Действует на этом уровне.' : 'Услугу подключает банк.'}</p>${btn('close', 'Понятно', 'p-btn')}`};
   }
   function levelSheet() {
     const points = xp(), i = levelIndex(), nx = R.LEVELS[i + 1];
@@ -373,7 +371,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   const smileWord = n => plural(n, 'улыбка', 'улыбки', 'улыбок');
   const daysLeft = t => Math.max(0, Math.ceil((t - Date.now()) / 864e5));
   const rankTabs = () => `<div class="p-seg" role="tablist">${[['me', state().lb?.city || 'Якутск'], ['cities', 'Города']].map(([id, t]) => btn('ranktab', escapeHTML(t), filters.rank === id ? 'on' : '', `data-id="${id}" role="tab" aria-selected="${filters.rank === id}"`)).join('')}</div>`;
-  const rankTable = top => `<div class="p-table">${top.map(r => `<div class="${r.me ? 'me' : ''}"><b>${r.rank}</b><span><strong>${escapeHTML(r.name)}${r.me ? ' · вы' : ''}</strong><small>серия ${r.streak} ${dayWord(r.streak)}${r.demo ? ' · демо' : ''}</small></span><em>${r.smiles}</em></div>`).join('')}</div>`;
+  const rankTable = top => `<div class="p-table">${top.map(r => `<div class="${r.me ? 'me' : ''}"><b>${r.rank}</b><span><strong>${escapeHTML(r.name)}${r.me ? ' · вы' : ''}</strong><small>серия ${r.streak} ${dayWord(r.streak)}</small></span><em>${r.smiles}</em></div>`).join('')}</div>`;
   const prizeLine = p => [p.rate ? `Кэшбэк ${p.rate}% на неделю` : '', `+${p.xp} XP`].filter(Boolean)[0];
   // Сколько осталось до приза — самое важное на экране.
   function rankGoal(lb) {
@@ -407,7 +405,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     return page('Рейтинг', `<div class="rk-hero blue"><span class="rk-chip">Осталось ${left} ${dayWord(left)}</span><h2>Битва городов</h2><p>Победителям по +${d.prize} XP каждому</p>${badgeArt('podium')}</div>
       <div class="rk-cities">${d.cities.map((c, i) => btn('rankcity', `<i style="width:${Math.max(12, Math.round(c.smiles * 100 / max))}%;background:${c.city === d.mine ? '#9FE0AE' : CITY_TONE[i % CITY_TONE.length]}"></i><b>${c.rank}</b><span>${escapeHTML(c.city)}${c.city === d.mine ? ' · ваш' : ''}</span><em>${c.smiles}</em>`, c.city === d.mine ? 'me' : '', `data-id="${escapeHTML(c.city)}" aria-label="${c.rank} место, ${escapeHTML(c.city)}, ${c.smiles} ${smileWord(c.smiles)}. Открыть рейтинг города"`)).join('')}</div>
       ${share}
-      <p class="p-note">Улыбки всех участников за 7 дней. Соперники — демо.</p>`, {back: true, under: rankTabs()});
+      <p class="p-note">Улыбки всех участников за 7 дней.</p>`, {back: true, under: rankTabs()});
   }
   function pCity() {
     const lb = state().lbCity;
@@ -423,13 +421,12 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     for (const e of evs) { const g = groups[groups.length - 1]; if (g && g.day === e.day) g.items.push(e); else groups.push({day: e.day, items: [e]}); }
     const time = ts => new Intl.DateTimeFormat('ru-RU', {hour: '2-digit', minute: '2-digit'}).format(new Date(ts));
     return page('История оплат', `<div class="p-duo"><div class="p-tile"><small>За 30 дней</small><strong>${fmt(month.reduce((t, e) => t + e.amount, 0))} ₽</strong></div><div class="p-tile"><small>Кэшбэк</small><strong>${fmt(R.cashbackTotal(state(), today()))} ₽</strong></div></div>
-      ${groups.length ? groups.map(g => h3(dayTitle(g.day)) + list(g.items.map(e => { const [cls, t] = verdictOf(e); return prow({tone: cls === 'none' ? 'miss' : R.TASKS[e.category]?.tone || 'green', icon: R.TASKS[e.category]?.icon || 'card', title: escapeHTML(e.partner), sub: `${time(e.ts)} · <span class="p-verdict ${cls}">${t}</span>`, val: `${fmt(e.amount)} ₽`}, {action: 'txdetail', id: e.id}); }).join(''))).join('') : '<p class="p-note">Оплат пока нет.</p>'}
-      <p class="p-env">Тестовая среда: деньги не списываются</p>`, {back: true, cls: 'p-history'});
+      ${groups.length ? groups.map(g => h3(dayTitle(g.day)) + list(g.items.map(e => { const [cls, t] = verdictOf(e); return prow({tone: cls === 'none' ? 'miss' : R.TASKS[e.category]?.tone || 'green', icon: R.TASKS[e.category]?.icon || 'card', title: escapeHTML(e.partner), sub: `${time(e.ts)} · <span class="p-verdict ${cls}">${t}</span>`, val: `${fmt(e.amount)} ₽`}, {action: 'txdetail', id: e.id}); }).join(''))).join('') : '<p class="p-note">Оплат пока нет.</p>'}`, {back: true, cls: 'p-history'});
   }
   function txSheet(e) {
     const [cls, t] = verdictOf(e);
     return `<p class="p-result-sum">${fmt(e.amount)} ₽</p><p class="p-lead"><span class="p-verdict ${cls}">${t}</span> · ${RULE_TEXT[e.refunded ? 'refund' : e.rule] || 'Все правила пройдены.'}</p>
-      <div class="p-parts"><div><span>Кэшбэк</span><b>${e.refunded ? 0 : fmt(e.cashback || 0)} ₽</b></div><div><span>Проверка</span><b>${features.ruleNames[e.rule] || '—'}</b></div><div><span>Платёж</span><b>${e.source === 'bank' ? 'Банк' : 'Тестовый'}</b></div></div>${btn('close', 'Закрыть', 'p-btn')}`;
+      <div class="p-parts"><div><span>Кэшбэк</span><b>${e.refunded ? 0 : fmt(e.cashback || 0)} ₽</b></div><div><span>Проверка</span><b>${features.ruleNames[e.rule] || '—'}</b></div></div>${btn('close', 'Закрыть', 'p-btn')}`;
   }
 
   /* ---------- Профиль, настройки, уведомления ---------- */
@@ -443,15 +440,14 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       ${list(prow({tone: 'orange', icon: 'bell', title: 'Уведомления', sub: pushLabel()}, {action: 'notifysettings', chevron: true}) +
         prow({tone: 'blue', icon: 'settings', title: 'Настройки'}, {action: 'settings', chevron: true}) +
         prow({tone: 'violet', icon: 'question', title: 'Как это работает'}, {action: 'help', chevron: true}) +
-        prow({tone: 'miss', icon: 'logout', title: 'Выйти'}, {action: 'logout'}))}
-      <p class="p-env">Прототип POLAR X · тестовая среда</p>`);
+        prow({tone: 'miss', icon: 'logout', title: 'Выйти'}, {action: 'logout'}))}`);
   }
   function settingsSheet() {
     const s = state(), ages = {'18-29': 'до 30', '30-44': '30–44', '45-59': '45–59', '60+': '60 и старше'};
     return list(prow({tone: 'orange', icon: 'sun', title: 'Простой режим', sub: s.simpleMode ? 'Включён' : 'Крупно и без лишнего'}, {action: 'togglesimple', chevron: true}) +
       prow({tone: 'blue', icon: 'people', title: 'Возраст', sub: s.ageGroup ? ages[s.ageGroup] : 'Для простого режима'}, {action: 'agegroup', chevron: true}) +
       prow({tone: 'green', icon: 'piggy', title: 'Куда направлять бонусы', sub: {savings: 'Накопительный счёт', charity: 'Благотворительный фонд'}[s.bonusTarget] || 'Счёт Сбер Улыбки'}, {action: 'bonustarget', chevron: true}) +
-      prow({tone: 'violet', icon: 'face', title: 'Биометрия', sub: s.bioMethod === 'test' ? 'Тестовая — пройдите настоящую' : 'Пройти заново'}, {action: 'registration', chevron: true}) +
+      prow({tone: 'violet', icon: 'face', title: 'Биометрия', sub: s.bioMethod === 'test' ? 'Пройти камерой' : 'Пройти заново'}, {action: 'registration', chevron: true}) +
       prow({tone: 'blue', icon: 'shield', title: 'Аккаунт и данные', sub: window.smileApi?.session ? 'Хранятся на сервере' : 'Войти по номеру'}, {action: 'account', chevron: true}) +
       prow({tone: 'green', icon: 'lock', title: 'Данные и камера', sub: 'Что хранится и где'}, {action: 'privacy', chevron: true}) +
       prow({tone: 'green', icon: 'bank', title: 'СберБанк Онлайн', sub: 'Вернуться в банк'}, {action: 'gobank', chevron: true}));
