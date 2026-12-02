@@ -38,10 +38,11 @@ for ((i=0;i<180;i++)); do
   if [ -s "$container/tmp/wk-result.json" ]; then
     cp "$container/tmp/wk-result.json" build/
     cat build/wk-result.json
-    python3 -c 'import json,sys; r=json.load(open("build/wk-result.json")); sys.exit(0 if r.get("ok") is True else "WKWebView failed: "+json.dumps(r,ensure_ascii=False))' 
+    # Причина видна на странице сборки, без скачивания журнала.
+    python3 -c 'import json,sys; r=json.load(open("build/wk-result.json")); print("" if r.get("ok") is True else "::error title=WKWebView::"+json.dumps(r,ensure_ascii=False)); sys.exit(0 if r.get("ok") is True else 1)'
     exit 0
   fi
   sleep 1
 done
-echo 'Timed out waiting for WKWebView' >&2
+echo '::error title=WKWebView::Timed out waiting for the test result'
 exit 1
