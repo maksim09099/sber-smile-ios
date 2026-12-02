@@ -14,6 +14,7 @@ test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 test "$(/usr/libexec/PlistBuddy -c 'Print DTPlatformName' "$app/Info.plist")" = iphoneos
 test -s "$app/public/pose/face.task"
 test -s "$app/public/pose/vision.wasm"
+test -s "$app/Settings.bundle/Root.plist"
 test ! -e "$app/public/wk-smoke.js"
 lipo "$app/App" -verify_arch arm64
 mkdir "$job/Payload"

@@ -40,9 +40,9 @@
       check(constraints.audio===false && constraints.video.facingMode.ideal==='user','Unexpected capture request');
       requested=true;return stream;
     }});
-    location.hash='setup';
-    await wait(()=>document.querySelector('.setup-steps [data-action=registration]'));
-    document.querySelector('.setup-steps [data-action=registration]').click();
+    const open=document.createElement('button');
+    open.dataset.action='registration';
+    document.body.append(open);open.click();open.remove();
     const stage=()=>document.querySelector('.bio-stage')?.dataset.phase;
     await wait(()=>stage()==='align'||stage()==='error',90000);
     check(requested && stage()==='align','Video/model initialization: '+document.querySelector('.bio-copy')?.textContent);

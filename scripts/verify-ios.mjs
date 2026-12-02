@@ -10,7 +10,10 @@ assert.equal(config.appName, 'Сбер Улыбка');
 assert.equal(config.webDir, 'dist');
 assert.ok(!config.server?.url, 'Release must load its own web bundle');
 const plist = await readFile(join(native, 'Info.plist'), 'utf8');
-for (const key of ['NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'UILaunchStoryboardName']) assert.ok(plist.includes(key));
+for (const key of ['NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSLocalNetworkUsageDescription', 'UILaunchStoryboardName']) assert.ok(plist.includes(key));
+assert.ok((await readFile(join(native, 'Settings.bundle', 'Root.plist'), 'utf8')).includes('apiBase'), 'Server address setting');
+assert.ok((await readFile('ios/App/CapApp-SPM/Package.swift', 'utf8')).includes('CapacitorPushNotifications'), 'Native push plugin');
+assert.ok((await readFile(join(native, 'AppDelegate.swift'), 'utf8')).includes('capacitorDidRegisterForRemoteNotifications'), 'Push token is forwarded');
 async function walk(dir, prefix = '') {
   for (const item of await readdir(dir, {withFileTypes:true})) {
     const name = join(prefix, item.name);

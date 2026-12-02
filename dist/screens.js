@@ -1,14 +1,11 @@
-/* Сбер Улыбка — экраны мини-приложения по макетам Figma «POLAR X трек 1 (сбер)», iOS 01–06:
- * Вход, Вход по номеру, Главная, Награды, Успех оплаты, Профиль. Шрифт Onest, цвета из стилей
- * макета (Brand color/*). Геймификация — опыт (XP) за задания, серии и бейджи. Всё считается
- * из событий оплаты, прошедших антифрод (features.js), поэтому накрутить прогресс нельзя. */
-window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, goalDone, duoDone, btn, escapeHTML, features, catalog}) {
+/* Сбер Улыбка — экраны мини-приложения. Правила наград и кэшбэка — rewards.js (общие с сервером),
+ * здесь только вид: закреплённый заголовок, содержимое, нижнее меню. */
+window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, goalDone, duoDone, btn, escapeHTML, features, catalog, rewards: R}) {
   const state = getState;
+  const {plural, dayWord, fmtRate} = R;
   const fmt = n => new Intl.NumberFormat('ru-RU').format(n);
-  const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many;
-  const dayWord = n => plural(n, 'день', 'дня', 'дней');
 
-  /* ---------- Иконки в духе набора из макета (линейные, 1.5 px) ---------- */
+  /* ---------- Иконки (линейные) ---------- */
   const ICONS = {
     plus: 'M12 5v14M5 12h14',
     'arrow-right': 'M5 12h14m-6-6 6 6-6 6',
@@ -66,820 +63,460 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     const d = ICONS[name] || ICONS.star, [outer, inner] = Array.isArray(d) ? d : [d, ''];
     return `<svg class="fx-ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="${outer}"/>${inner ? `<path class="i" d="${inner}"/>` : ''}</svg>`;
   }
-  // Звезда-«снежинка» из макета «Успех оплаты»: четыре бруска с общим контуром.
-  function asterisk(tone = '#BEFF6C', cls = '') {
-    const bars = [0, 45, 90, 135].map(a => `<rect x="66.7" y="16" width="26.7" height="128" transform="rotate(${a} 80 80)"/>`).join('');
-    return `<svg class="fx-asterisk ${cls}" viewBox="0 0 160 160" aria-hidden="true"><g fill="none" stroke="#000" stroke-width="2.4">${bars}</g><g fill="${tone}">${bars}</g></svg>`;
-  }
-  // Стикер-улыбка остаётся для кнопки на главной банка (под QR и «щитом»).
-  const sticker = (tone = 'lime', label = '') => `<span class="sticker ${tone}" aria-hidden="true"><i class="sticker-cut"></i>${label ? `<b>${label}</b>` : '<svg class="sticker-face" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="32" cy="46" rx="5.5" ry="8.6"/><ellipse cx="69" cy="46" rx="5.5" ry="8.6"/><path d="M41 58 Q50 66 60 57" fill="none" stroke-width="4.7" stroke-linecap="round"/></svg>'}</span>`;
 
-  /* ---------- Компоненты макета ---------- */
-  function row({tone = 'blue', icon = 'star', title, sub = '', val = '', action = '', id = '', href = '', chevron = false, cls = ''}) {
-    const inner = `<i class="fx-ava ${tone}">${ic(icon)}</i><span class="fx-row-main"><strong>${title}</strong>${sub ? `<small>${sub}</small>` : ''}</span>${val ? `<span class="fx-row-val">${val}</span>` : ''}${chevron ? ic('chev-right', 'fx-chev') : ''}`;
-    if (href) return `<a class="fx-row ${cls}" href="#${href}">${inner}</a>`;
-    if (action) return `<button class="fx-row ${cls}" data-action="${action}"${id ? ` data-id="${id}"` : ''}>${inner}</button>`;
-    return `<div class="fx-row ${cls}">${inner}</div>`;
-  }
-  const sheet = (title, inner, filterAction = '') => `<div class="fx-sheet">${title ? `<div class="fx-sheet-head"><h2>${title}</h2>${filterAction ? `<button class="fx-icon-btn" data-action="${filterAction}" aria-label="Фильтр">${ic('filter')}</button>` : ''}</div>` : ''}${inner}</div>`;
-  const dayLabel = text => `<h3 class="fx-day">${text}</h3>`;
-  const fab = (label, icon, action, href) => href ? `<a class="fx-fab" href="#${href}"><i>${ic(icon)}</i>${label}</a>` : `<button class="fx-fab" data-action="${action}"><i>${ic(icon)}</i>${label}</button>`;
-  const chip = (value, label, tone) => `<span class="fx-chip"><b class="${tone}">${value}</b>${label}</span>`;
-  const big = (value, unit) => `<div class="fx-big"><strong>${value}</strong><span>${unit}</span></div>`;
+  /* ---------- Прогресс (правила — rewards.js) ---------- */
+  const opts = () => ({duoDone: duoDone()});
+  const streak = (best = false) => best ? R.bestStreak(state(), today()) : R.streak(state(), today());
+  const ledger = () => R.ledger(state(), today(), opts());
+  const xp = () => R.xp(state(), today(), opts());
+  const levelIndex = () => R.levelIndex(xp());
+  const levelName = () => R.LEVELS[levelIndex()].name;
+  const freezesLeft = () => R.freezesLeft(state(), today());
+  const name = () => escapeHTML(state().nickname || 'Клиент');
+  const firstName = () => escapeHTML((state().nickname || '').split(' ')[0]);
+  const filters = {quest: 'today', map: 'all'};
+  const cashbackChosen = () => R.chosen(state(), today());
+  const partnerRate = p => R.rate(state(), today(), p.category, {smile: !!p.smile, smileBonus: catalog.smileBonus}, opts());
+  const partnerParts = p => R.rateParts(state(), today(), p.category, {smile: !!p.smile, smileBonus: catalog.smileBonus}, opts());
+  const paidEvents = () => state().events.filter(e => e.ts);
+  const partners = () => catalog.partners.filter(p => p.id.startsWith('ykt-'));
 
-  /* ---------- Прогресс: события → опыт, серия, уровень ---------- */
-  const mine = e => !e.refunded && (e.member || 'me') === 'me';
-  const fullEvents = () => state().events.filter(e => mine(e) && (e.counted || 'full') === 'full');
-  const streakEvents = () => state().events.filter(e => mine(e) && (e.counted || 'full') !== 'none');
-  // Заморозка может стоять на завтра: в серию она идёт, только когда этот день наступит.
-  const markedDays = () => new Set([...streakEvents().map(e => e.day), ...(state().frozenDays || [])].filter(d => d <= today()));
-  const weekStart = d => d - ((d + 3) % 7);  // день 0 (1.01.1970) — четверг; неделя с понедельника
-  function streak(best = false) {
-    const values = [...markedDays()].sort((a, b) => a - b);
-    let run = 0, record = 0, prev = -Infinity;
-    for (const d of values) { run = d === prev + 1 ? run + 1 : 1; record = Math.max(record, run); prev = d; }
-    return best ? record : prev >= today() - 1 ? run : 0;
+  /* ---------- Компоненты ---------- */
+  const art = (file, cls = '', alt = '') => `<img class="p-art ${cls}" src="art/${file}" alt="${alt}"${alt ? '' : ' aria-hidden="true"'} draggable="false">`;
+  const mascot = (cls = '') => art('mascot-pay.svg', 'p-mascot ' + cls);
+  const badgeArt = (id, cls = '') => art(`badge-${id}.webp`, 'p-sticker ' + cls);
+  const bar = (pct, cls = '') => `<i class="p-bar ${cls}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><em style="width:${Math.max(0, Math.min(100, pct))}%"></em></i>`;
+  // Закреплённый заголовок: остаётся на месте при прокрутке, чтобы было понятно, в каком разделе человек.
+  function page(title, inner, {back = false, right = '', under = '', cls = ''} = {}) {
+    return `<section class="p-screen ${cls}"><div class="p-sticky"><header class="p-top">${back ? btn('back', ic('arrow-left'), 'p-back', 'aria-label="Назад"') : ''}<h1>${title}</h1>${right}</header>${under}</div><div class="p-body">${inner}</div></section>`;
   }
-  // Бейджи серии: «Молния» за 7 дней — как в макете «Успех оплаты».
-  const BADGES = [[3, 'Искра', 100, 'greeny'], [7, 'Молния', 250, 'orange'], [14, 'Северное сияние', 500, 'violet'], [30, 'Полярная ночь', 1000, 'blue']];
-  // Задания по категориям: засчитываются один раз в день, поэтому дробить покупки бессмысленно.
-  const TASKS = {
-    coffee: {title: 'Улыбнись в кофейне', sub: 'Партнёр · кофейня', xp: 80, tone: 'blue', icon: 'coffee'},
-    transport: {title: 'Оплата в метро', sub: 'Транспорт', xp: 50, tone: 'violet', icon: 'bus'},
-    groceries: {title: 'Продукты улыбкой', sub: 'Партнёр · продукты', xp: 60, tone: 'magenta', icon: 'bag'},
-    pharmacy: {title: 'Аптека улыбкой', sub: 'Партнёр · аптека', xp: 60, tone: 'orange', icon: 'health'},
-    food: {title: 'Обед улыбкой', sub: 'Партнёр · столовая', xp: 60, tone: 'warning', icon: 'food'},
-    fuel: {title: 'Оплата на АЗС', sub: 'Партнёр · АЗС', xp: 60, tone: 'magenta', icon: 'gas'},
-    utilities: {title: 'Госплатёж улыбкой', sub: 'Госбонус · ЖКХ и налоги', xp: 70, tone: 'green', icon: 'bank'}
-  };
-  function ledger() {
-    const s = state(), out = [];
-    const evs = s.events.filter(e => mine(e) && (e.counted || 'full') !== 'none').sort((a, b) => a.day - b.day || (a.ts || 0) - (b.ts || 0));
-    const full = evs.filter(e => (e.counted || 'full') === 'full');
-    if (full.length) out.push({key: 'first', day: full[0].day, title: 'Первая оплата в городе', sub: 'Якутск', xp: 100, tone: 'violet', icon: 'pin'});
-    const seen = new Set();
-    for (const e of evs) {
-      const task = TASKS[e.category];
-      // Метро дешевле 100 ₽: оплата идёт в серию, а задание дня всё равно засчитываем — один раз.
-      if (!task || ((e.counted || 'full') !== 'full' && e.category !== 'transport') || seen.has(e.day + e.category)) continue;
-      seen.add(e.day + e.category);
-      out.push({key: e.category, day: e.day, ...task});
-    }
-    const weeks = new Map();
-    for (const e of full) weeks.set(weekStart(e.day), [...(weeks.get(weekStart(e.day)) || []), e]);
-    for (const list of weeks.values()) if (list.length >= 3) out.push({key: 'weekly', day: list[2].day, title: '3 оплаты за неделю', sub: 'Прогресс 3 из 3', xp: 120, tone: 'warning', icon: 'monitor'});
-    let run = 0, prev = -Infinity;
-    const got = new Set();
-    for (const d of [...markedDays()].sort((a, b) => a - b)) {
-      run = d === prev + 1 ? run + 1 : 1; prev = d;
-      for (const [n, name, xp] of BADGES) if (run === n && !got.has(n)) { got.add(n); out.push({key: 'streak-' + n, day: d, title: `Серия ${n} ${dayWord(n)}`, sub: `Бейдж «${name}»`, xp, tone: 'orange', icon: 'flash'}); }
-    }
-    for (const d of s.bonusDays || []) out.push({key: 'bonus', day: d, title: 'Бонус дня', sub: 'Энергия за ежедневный вход', xp: 10, tone: 'greeny', icon: 'flash'});
-    if (duoDone()) out.push({key: 'duo', day: s.duo.start, title: 'Вместе теплее', sub: 'Задание с другом', xp: 100, tone: 'magenta', icon: 'people'});
-    if (s.gamesWon) out.push({key: 'game', day: s.gameDay ?? today(), title: 'Северные пары', sub: 'Мини-игра', xp: 50, tone: 'blue', icon: 'game'});
-    if (s.earnedGoal) out.push({key: 'goal', day: s.goal?.start ?? today(), title: 'Цель недели', sub: 'Личная цель выполнена', xp: 150, tone: 'green', icon: 'target'});
-    return out.sort((a, b) => b.day - a.day);
+  const dock = inner => `<div class="p-dock">${inner}</div>`;
+  const pbtn = (action, label, extra = '', cls = '') => btn(action, label, 'p-btn ' + cls, extra);
+  const h3 = (text, link = '') => `<div class="p-h"><h2>${text}</h2>${link}</div>`;
+  const more = (label, href) => `<a class="p-more" href="#${href}">${label}</a>`;
+  function prow(r, {href = '', action = '', id = '', chevron = false, cls = ''} = {}) {
+    const inner = `<i class="p-ava ${r.tone || 'green'}">${ic(r.icon || 'star')}</i><span class="p-row-main"><strong>${r.title}</strong>${r.sub ? `<small>${r.sub}</small>` : ''}</span>${r.val ? `<span class="p-row-val">${r.val}</span>` : ''}${chevron ? ic('chev-right', 'p-chev') : ''}`;
+    if (href) return `<a class="p-row ${cls}" href="#${href}">${inner}</a>`;
+    if (action) return `<button class="p-row ${cls}" data-action="${action}"${id ? ` data-id="${id}"` : ''}>${inner}</button>`;
+    return `<div class="p-row ${cls}">${inner}</div>`;
   }
-  const xp = () => ledger().reduce((n, e) => n + e.xp, 0);
-  const levels = ['Льдинка', 'Снежинка', 'Иней', 'Айсберг', 'Алмаз'];
-  const levelSteps = [0, 300, 800, 1500, 2500];
-  const levelIndex = (points = xp()) => levelSteps.reduce((i, step, k) => points >= step ? k : i, 0);
-  const levelName = () => levels[levelIndex()];
-  const earnedBadges = () => { const best = streak(true); return BADGES.filter(([n]) => best >= n); };
-  const freezesLeft = () => Math.max(0, 1 + earnedBadges().filter(([n]) => n >= 7).length - (state().frozenDays || []).length);
-  const name = () => escapeHTML(state().nickname || 'Алина');
-  const days = () => new Set(fullEvents().map(e => e.day)).size;
-  const filters = {award: 'Все', rank: 'Друзья', limit: 9};
-  const monthKey = () => new Date(today() * 864e5).toISOString().slice(0, 7);
+  const row = r => prow(r, r);
+  const list = inner => `<div class="p-list">${inner}</div>`;
+  const testTag = () => '<span class="p-test">Тест</span>';
+  const greeting = () => { const h = new Date().getHours(); return h < 6 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
 
-  /* ---------- Кэшбэк месяца: 4 категории на выбор, одна из них — спонсор ---------- */
-  const SPONSORS = ['Кинотеатр «Северное сияние»', 'Книжный «Полярная звезда»', 'Фитнес-клуб «Айсберг»', 'Пекарня «Хлеб Севера»'];
-  const sponsor = () => SPONSORS[Number(monthKey().slice(5)) % SPONSORS.length];
-  const cashbackOptions = () => [['coffee', 'Кофейни', 5, 'coffee'], ['groceries', 'Продукты', 3, 'bag'], ['pharmacy', 'Аптеки', 5, 'health'], ['food', 'Кафе и столовые', 5, 'food'], ['transport', 'Транспорт', 3, 'bus'], ['fuel', 'АЗС', 3, 'gas'], ['education', 'Книги и курсы', 7, 'book'], ['sponsor', 'Спонсор: ' + sponsor(), 10, 'gift']];
-  const cashbackChosen = () => state().cashback?.month === monthKey() ? state().cashback.cats : ['coffee', 'groceries', 'pharmacy', 'sponsor'];
-  const cashbackRate = category => { const o = cashbackOptions().find(c => c[0] === category); return o && cashbackChosen().includes(category) ? o[2] : 1; };
-
-  /* ---------- 01 Вход ---------- */
-  function welcome() {
-    return `<section class="fx-welcome">
-      <button class="fx-skip" data-action="skip">Пропустить</button>
-      <img class="fx-hero-art" src="onboarding-money.webp" alt="" width="154" height="154">
-      <div class="fx-modal">
-        <h1>Плати улыбкой.<br>Растопи лёд</h1>
-        <button class="fx-lang" data-action="lang"><span class="fx-flag" aria-hidden="true"></span>Русский${ic('chev-down')}</button>
-        <div class="fx-stack"><a class="fx-btn" href="#phone">Войти через Сбер ID</a>${btn('existing', ic('face') + 'Войти улыбкой', 'fx-btn fx-btn-light')}</div>
-      </div>
+  /* ---------- Знакомство: 4 экрана до входа. Одна мысль — одна картинка ---------- */
+  const week = n => `<span class="o-week">${'ПВСЧПСВ'.split('').map((d, i) => `<b class="${i < n ? 'on' : ''}">${i < n ? ic('check') : d}</b>`).join('')}</span>`;
+  const ONBOARDING = [
+    {title: 'Платите улыбкой', text: 'Без карты и телефона. Кэшбэк до 10% вместо 1% картой.',
+      art: () => `<div class="o-pay">${mascot()}<div class="o-bars"><span><b>Улыбкой</b><i class="on"><em style="width:100%"></em></i><strong>10%</strong></span><span><b>Картой</b><i><em style="width:10%"></em></i><strong>1%</strong></span></div></div>`},
+    {title: 'Задания открывают услуги', text: 'Покупка даёт опыт, опыт — уровень, уровень — привилегии банка.',
+      art: () => `<div class="o-chain"><span>${badgeArt('coffee')}<small>Кофе улыбкой</small></span>${ic('chev-down')}<span class="o-pill">+80 XP</span>${ic('chev-down')}<span class="o-card"><b>Уровень 3</b><small>Рассрочка 0%</small></span></div>`},
+    {title: 'Серия растит кэшбэк', text: 'Бейдж за 7 дней: +1% к кэшбэку и заморозка на случай пропуска.',
+      art: () => `<div class="o-streak">${badgeArt('bolt', 'big')}${week(7)}<span class="o-pill">+1% к кэшбэку</span></div>`},
+    {title: 'Город соревнуется', text: 'Поднимайтесь в рейтинге Якутска — топ-3 недели получает призы.',
+      art: () => `<div class="o-podium"><span class="s2"><b>2</b><small>+200 XP</small></span><span class="s1">${badgeArt('podium')}<b>1</b><small>+300 XP<br>и заморозка</small></span><span class="s3"><b>3</b><small>+100 XP</small></span></div>`}
+  ];
+  function onboarding(i, {sheet = false} = {}) {
+    const s = ONBOARDING[i] || ONBOARDING[0], last = i >= ONBOARDING.length - 1;
+    const next = last ? (sheet ? btn('close', 'Понятно', 'p-btn') : btn('onbdone', 'Начать', 'p-btn')) : btn(sheet ? 'tournext' : 'onbnext', 'Далее', 'p-btn', `data-id="${i + 1}"`);
+    return `<section class="o-slide${sheet ? ' in-sheet' : ''}">
+      <div class="o-art">${s.art()}</div>
+      <div class="o-copy"><h1${sheet ? ' id="sheet-title"' : ''}>${s.title}</h1><p>${s.text}</p></div>
+      <div class="o-dots" aria-label="Шаг ${i + 1} из ${ONBOARDING.length}">${ONBOARDING.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('')}</div>
+      ${next}${sheet ? '' : last ? '<span class="p-link" aria-hidden="true"></span>' : btn('onbdone', 'Пропустить', 'p-link')}
+    </section>`;
+  }
+  const tour = i => onboarding(i, {sheet: true});
+  let onbStep = 0;
+  function pWelcome() {
+    if (!state().onboarded) return onboarding(onbStep);
+    return `<section class="p-welcome">
+      <div class="p-welcome-art">${mascot()}</div>
+      <h1>Сбер Улыбка</h1><p>Оплата улыбкой внутри СберБанк Онлайн</p>
+      <a class="p-btn" href="#phone">Войти через Сбер ID</a>
+      ${btn('existing', 'Войти улыбкой', 'p-btn p-btn-light')}
+      ${btn('help', 'Как это работает', 'p-link')}
+      <button class="p-lang" data-action="lang"><span class="fx-flag" aria-hidden="true"></span>Русский${ic('chev-down')}</button>
     </section>`;
   }
 
-  /* ---------- 02 Вход по номеру ---------- */
   const phoneText = digits => {
     const d = digits.padEnd(0);
     const parts = [d.slice(0, 3), d.slice(3, 6), d.slice(6, 8), d.slice(8, 10)];
     return [parts[0], parts[1] && ' ' + parts[1], parts[2] && '-' + parts[2], parts[3] && '-' + parts[3]].filter(Boolean).join('');
   };
   const keypadKeys = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['', ''], ['0', ''], ['del', '']];
-  function phone(digits = '') {
-    return `<section class="fx-phone">
-      <header class="fx-phone-head"><a class="fx-back" href="#welcome" aria-label="Назад">${ic('arrow-left')}</a><h1>Вход</h1></header>
-      <div class="fx-phone-sheet">
-        <button class="fx-country" data-action="lang" aria-label="Страна: Россия"><span class="fx-flag" aria-hidden="true"></span>${ic('chev-down')}</button>
-        <p class="fx-number" aria-live="polite"><span>+7&nbsp;</span><span id="phone-digits">${phoneText(digits)}</span><i class="fx-caret" aria-hidden="true"></i></p>
-        <small class="fx-hint">Номер телефона</small>
-        ${btn('phonenext', 'Продолжить', 'fx-btn', digits.length === 10 ? '' : 'disabled')}
+
+  function pPhone(digits = '') {
+    return page('Вход', `<div class="p-field"><small>Номер телефона</small><b>+7 <span id="phone-digits"${digits ? '' : ' class="demo"'}>${digits ? phoneText(digits) : '900 000-00-00'}</span><i class="fx-caret"></i></b></div>
+      <small class="p-hint" id="phone-hint">${digits ? (digits.length === 10 ? 'Номер введён' : 'Введите 10 цифр') : 'Можно войти с демонстрационным номером'}</small>
+      ${pbtn('phonenext', 'Продолжить', digits && digits.length !== 10 ? 'disabled' : '')}
+      <p class="p-legal">Продолжая, вы принимаете условия сервиса и обработки данных.</p>
+      <div class="p-keypad" role="group" aria-label="Цифровая клавиатура">${keypadKeys.map(([k, letters]) => !k ? '<span></span>' : k === 'del' ? btn('phonedel', ic('backspace'), 'p-key', 'aria-label="Стереть"') : btn('phonekey', `${k}${letters ? `<small>${letters}</small>` : ''}`, 'p-key', `data-id="${k}"`)).join('')}</div>`,
+    {back: true, cls: 'p-phone'});
+  }
+
+  /* ---------- Главная: выгода → следующая награда → задания ---------- */
+  const bell = () => `<button class="p-bell" data-action="updates" aria-label="Уведомления">${ic('bell')}${state().unread ? `<b>${Math.min(99, state().unread)}</b>` : ''}</button>`;
+  function benefitCard() {
+    const s = state(), sum = R.cashbackTotal(s, today()), card = R.cardTotal(s, today());
+    if (!paidEvents().length && !sum) return `<button class="p-benefit" data-action="benefit"><small>Кэшбэк улыбкой</small><strong>до ${R.MAX_RATE}%</strong><span>Картой — ${R.CARD_RATE}%. Заплатите улыбкой первый раз.</span></button>`;
+    return `<button class="p-benefit" data-action="benefit"><small>Кэшбэк улыбкой за 30 дней</small><strong>${fmt(sum)} ₽</strong>
+      <span class="p-vs"><i style="width:100%"></i><em>улыбкой</em></span><span class="p-vs low"><i style="width:${sum ? Math.max(4, Math.min(100, Math.round(card * 100 / sum))) : 4}%"></i><em>картой было бы ${fmt(card)} ₽</em></span></button>`;
+  }
+  function nextCard(n = R.next(state(), today(), opts())[0]) {
+    if (!n) return '';
+    const inner = `${badgeArt(n.art)}<span><small>Следующая награда</small><strong>${n.title}</strong>${bar(n.pct)}<span class="p-next-row"><b>${n.leftText}</b><em>${n.gives}</em></span></span>`;
+    return n.action ? `<button class="p-next" data-action="${n.action}">${inner}</button>` : `<a class="p-next" href="#${n.href}">${inner}</a>`;
+  }
+  function taskRow(key) {
+    const t = key === 'weekly' ? R.WEEKLY : R.TASKS[key], done = R.taskDone(state(), today(), key), w = Math.min(R.weekCount(state(), today()), 3);
+    const best = key === 'weekly' ? null : Math.max(0, ...partners().filter(p => p.category === key).map(partnerRate));
+    return prow({tone: t.tone, icon: done ? 'check' : t.icon, title: t.title, sub: done ? 'Выполнено' : key === 'weekly' ? `${w} из 3` : best ? `Кэшбэк до ${fmtRate(best)}%` : 'Подтверждение улыбкой', val: `+${t.xp} XP`}, {action: 'task', id: key, cls: done ? 'done' : ''});
+  }
+  // Серия прервалась: спокойная подсказка, что делать. Если пропущен один день и есть лёд — можно вернуть.
+  function missedCard() {
+    const lost = R.lostStreak(state(), today());
+    if (!lost || state().lostSeen === today()) return '';
+    const days = R.markedDays(state(), today()), restore = freezesLeft() > 0 && days.has(today() - 2) && !days.has(today() - 1);
+    return `<div class="p-miss"><strong>Серия ${lost} ${dayWord(lost)} прервалась</strong><span>${restore ? 'Вчера не было оплаты. Заморозка вернёт серию.' : 'Заплатите сегодня — начнётся новая.'}</span><div>${restore ? btn('freezerestore', 'Вернуть серию', 'p-mini') : ''}${btn('misshide', 'Понятно', 'p-mini light')}</div></div>`;
+  }
+  // Пауза 3+ дня: личное предложение по любимой категории.
+  function offerRow() {
+    const s = state(), p = s.pauseOffer?.day === today() && features.daysSinceSmile(s.events, today()) >= 3 ? s.pauseOffer : null, o = p && catalog.offers.find(x => x.id === p.offerId);
+    return o ? list(prow({tone: 'orange', icon: 'gift', title: 'Давно не виделись', sub: escapeHTML(o.title)}, {action: 'pauseoffer', chevron: true})) : '';
+  }
+  function rankRow() {
+    const lb = state().lb, me = lb?.me;
+    return prow({tone: 'violet', icon: 'trophy', title: 'Рейтинг Якутска', sub: !me ? 'Топ-3 недели получает призы' : me.rank <= 3 ? `Вы на ${me.rank}-м месте — приз ваш` : `До топ-3 — ${lb.toTop3} ${plural(lb.toTop3, 'улыбка', 'улыбки', 'улыбок')}`, val: me ? `${me.rank} место` : ''}, {href: 'ranking', chevron: !me});
+  }
+  function pHome() {
+    const st = streak(), i = levelIndex(), points = xp(), nx = R.LEVELS[i + 1];
+    const pct = nx ? Math.round((points - R.LEVELS[i].at) * 100 / (nx.at - R.LEVELS[i].at)) : 100, boost = R.streakBonus(st);
+    return page(firstName() ? `${greeting()}, ${firstName()}` : greeting(), `
+      ${pStarter()}${missedCard()}${offerRow()}
+      ${benefitCard()}
+      <div class="p-duo">
+        <a class="p-tile" href="#streak"><small>Серия</small><strong>${st} ${dayWord(st)}</strong><span>${boost ? `+${fmtRate(boost)}% к кэшбэку` : 'Прибавка с 3 дней'}</span></a>
+        <button class="p-tile" data-action="level"><small>Уровень ${i + 1}</small><strong>${R.LEVELS[i].name}</strong>${bar(pct)}</button>
       </div>
-      <div class="fx-keypad" role="group" aria-label="Цифровая клавиатура">${keypadKeys.map(([k, letters]) => !k ? '<span></span>' : k === 'del' ? btn('phonedel', ic('backspace'), 'fx-key fx-key-del', 'aria-label="Стереть"') : btn('phonekey', `${k}${letters ? `<small>${letters}</small>` : ''}`, 'fx-key', `data-id="${k}"`)).join('')}</div>
-    </section>`;
+      ${nextCard()}
+      ${h3('Сегодня', more('Все задания', 'quests'))}
+      ${list(R.DAILY.map(taskRow).join(''))}
+      ${list(rankRow())}`, {right: bell(), cls: 'p-home has-dock'}) + dock(btn('pay', `${ic('face')}Оплатить улыбкой`, 'p-btn'));
+  }
+  // Откуда берётся кэшбэк — по частям.
+  function benefitSheet() {
+    const best = partners().map(p => ({p, r: partnerRate(p)})).sort((a, b) => b.r - a.r)[0];
+    const parts = partnerParts(best.p);
+    return `<h2 id="sheet-title">Откуда кэшбэк</h2><p class="p-lead">${escapeHTML(best.p.name)} — ${fmtRate(best.r)}%</p>
+      <div class="p-parts">${parts.map(([t, v]) => `<div><span>${t}</span><b>+${fmtRate(v)}%</b></div>`).join('')}<div class="sum"><span>Улыбкой</span><b>${fmtRate(best.r)}%</b></div><div class="crd"><span>Картой</span><b>${R.CARD_RATE}%</b></div></div>
+      <p class="p-note">Максимум ${R.MAX_RATE}%. Тестовая среда: настоящий кэшбэк начисляет банк.</p>
+      ${btn('cashback', 'Выбрать категории месяца', 'p-btn')}`;
   }
 
-  /* ---------- 03 Главная ---------- */
-  function heroHome() {
-    const points = xp(), st = streak();
-    return `<header class="fx-hero green">
-      <button class="fx-xp" data-action="points" aria-label="Опыт: ${points} XP"><strong>${fmt(points)}</strong><sup>XP</sup></button>
-      <div class="fx-fabs">${fab('Задания', 'plus', '', 'quests')}${fab('Серия', 'arrow-right', 'streak')}${fab('Бейджи', 'dots', '', 'collection')}</div>
-      <div class="fx-chips">${chip(`${st} дн`, 'Серия', 'greeny')}${chip(`${freezesLeft()} шт`, 'Лёд', 'blue')}${chip(`Ур. ${levelIndex() + 1}`, 'Ранг', 'violet')}</div>
-    </header>`;
+  /* ---------- Задания ---------- */
+  function pQuests() {
+    const s = state(), mode = filters.quest, bonus = (s.bonusDays || []).includes(today()), miss = R.missed(s, today());
+    const chosen = cashbackChosen().map(c => R.cashbackOptions(today()).find(o => o[0] === c)?.[1]).filter(Boolean);
+    const seg = `<div class="p-seg" role="tablist">${[['today', 'Сегодня'], ['week', 'Неделя']].map(([id, t]) => btn('questmode', t, mode === id ? 'on' : '', `data-id="${id}" role="tab" aria-selected="${mode === id}"`)).join('')}</div>`;
+    const todayList = list(Object.keys(R.TASKS).map(taskRow).join('')) +
+      list(prow({tone: 'green', icon: bonus ? 'check' : 'gift', title: 'Бонус дня', sub: bonus ? 'Получен, следующий завтра' : 'Просто за вход', val: '+10 XP'}, {action: 'dailybonus', cls: bonus ? 'done' : ''})) +
+      (miss.length ? h3('Вчера пропущено') + list(miss.map(m => prow({tone: 'miss', icon: R.TASKS[m.key].icon, title: m.title, sub: 'Не выполнено', val: `${m.xp} XP`}, {cls: 'missed'})).join('')) : '');
+    const weekList = list(taskRow('weekly') +
+      prow({tone: 'green', icon: 'target', title: 'Личная цель', sub: s.goal ? `${goalDays()} из ${s.goal.target} дн.${goalDone() ? ' · выполнена' : ''}` : 'Выберите привычную покупку', val: '+150 XP'}, {action: 'goal'}) +
+      prow({tone: 'pink', icon: 'people', title: 'Вместе теплее', sub: 'Заплатите улыбкой вместе с другом', val: '+100 XP'}, {action: 'duo'}) +
+      prow({tone: 'blue', icon: 'game', title: 'Северные пары', sub: 'Мини-игра после трёх дней оплат', val: '+50 XP'}, {action: 'gameinfo'}));
+    return page('Задания', `${nextCard()}${mode === 'today' ? todayList : weekList}
+      ${h3('Кэшбэк месяца')}${list(prow({tone: 'orange', icon: 'percent', title: '4 категории на выбор', sub: escapeHTML(chosen.join(', ')), val: ''}, {action: 'cashback', chevron: true}))}`, {under: seg});
   }
-  const ledgerRow = e => row({tone: e.tone, icon: e.icon, title: e.title, sub: e.sub, val: `+${e.xp} XP`});
-  function dailyTasks() {
-    const t = today(), L = ledger().filter(e => e.day === t), has = key => L.some(e => e.key === key);
-    const week = new Set(fullEvents().filter(e => weekStart(e.day) === weekStart(t)).map(e => e.id)).size;
-    const weekly = ledger().some(e => e.key === 'weekly' && weekStart(e.day) === weekStart(t));
-    const task = (key, title, sub, doneSub, xpVal, tone, icon) => row({tone, icon, title, sub: has(key) ? doneSub : sub, val: has(key) ? `${ic('check', 'fx-done')}+${xpVal} XP` : `+${xpVal} XP`, action: 'task', id: key, cls: has(key) ? 'done' : ''});
-    return {
-      rows: [
-        task('coffee', 'Улыбнись в кофейне', 'Партнёр · кофейня', 'Выполнено · кофейня', 80, 'blue', 'coffee'),
-        row({tone: 'warning', icon: 'monitor', title: '3 оплаты за неделю', sub: `Прогресс ${Math.min(week, 3)} из 3`, val: weekly ? `${ic('check', 'fx-done')}+120 XP` : '+120 XP', action: 'task', id: 'weekly', cls: weekly ? 'done' : ''}),
-        task('transport', 'Оплата в метро', 'Транспорт', 'Выполнено · транспорт', 50, 'violet', 'bus')
-      ],
-      done: ['coffee', 'transport'].filter(has).length + (weekly ? 1 : 0),
-      extra: L.filter(e => !['coffee', 'transport', 'weekly'].includes(e.key))
-    };
+  function pTask(key) {
+    const k = key === 'weekly' || R.TASKS[key] ? key : 'coffee', t = k === 'weekly' ? R.WEEKLY : R.TASKS[k], done = R.taskDone(state(), today(), k), w = Math.min(R.weekCount(state(), today()), 3);
+    const where = partners().filter(p => p.category === k).sort((a, b) => partnerRate(b) - partnerRate(a)).slice(0, 3);
+    const n = R.next(state(), today(), opts())[0];
+    return page('Задание', `<div class="p-taskhead"><i class="p-ava ${t.tone} big">${ic(done ? 'check' : t.icon)}</i><h2>${t.title}</h2><b class="p-gain">+${t.xp} XP</b></div>
+      ${k === 'weekly' ? bar(Math.round(w * 100 / 3)) + `<p class="p-note">${w} из 3 оплат на этой неделе</p>` : ''}
+      ${done ? `<p class="p-ok">Выполнено. Следующее — ${k === 'weekly' ? 'на новой неделе' : 'завтра'}.</p>` : `<p class="p-lead">${k === 'utilities' ? 'Оплатите ЖКХ или налог и подтвердите улыбкой.' : k === 'transport' ? 'Оплатите поездку улыбкой, сумма любая.' : 'Оплатите улыбкой от 100 ₽.'}</p>`}
+      ${n && !done ? `<p class="p-note">Ближайшая награда — ${n.title}: ${n.leftText[0].toLowerCase()}${n.leftText.slice(1)}</p>` : ''}
+      ${where.length ? h3('Где выполнить') + list(where.map(partnerRow).join('')) : ''}
+      ${done ? '<a class="p-btn p-btn-light" href="#quests">К заданиям</a>' : k === 'utilities' ? pbtn('gosall', 'Выбрать платёж') : btn('paytask', 'Оплатить улыбкой', 'p-btn', `data-id="${k}"`)}`, {back: true});
   }
-  function forYou() {
-    const s = state(), b = features.budget(s.events, today()), fam = features.familyStreak(s.events, today());
-    const pause = s.pauseOffer?.day === today() && features.daysSinceSmile(s.events, today()) >= 3 ? s.pauseOffer : null;
-    const offer = pause ? catalog.offers.find(o => o.id === pause.offerId) : null;
-    const delta = b.prevTotal ? Math.round((b.total - b.prevTotal) * 100 / b.prevTotal) : null;
-    return dayLabel('Для вас') +
-      (offer ? row({tone: 'orange', icon: 'gift', title: 'Давно не виделись', sub: escapeHTML(offer.title), val: 'Оффер', action: 'pauseoffer', cls: 'accent'}) : '') +
-      row({tone: 'magenta', icon: 'people', title: 'Семейный стрик', sub: (s.family || []).length ? `${(s.family || []).length + 1} участн. · платит любой` : 'Добавьте близких', val: `${fam} ${dayWord(fam)}`, action: 'family'}) +
-      row({tone: 'green', icon: 'chart', title: 'Умный бюджет', sub: delta !== null && delta < 0 ? `Потратили на ${Math.abs(delta)}% меньше, чем неделей раньше` : `${b.count} оплат · ${Math.max(0, Math.round(b.secondsSaved / 60))} мин у касс сэкономлено`, val: `${fmt(b.total)} ₽`, action: 'budget'});
-  }
-  function home() {
-    const t = today(), {rows, extra} = dailyTasks(), L = ledger();
-    const yesterday = L.filter(e => e.day === t - 1), earlier = yesterday.length ? yesterday : L.filter(e => e.day < t).slice(0, 3);
-    return `<section class="fx-screen">${heroHome()}
-      ${sheet('Задания дня', dayLabel('Сегодня') + rows.join('') + extra.map(ledgerRow).join('') +
-        (earlier.length ? dayLabel(yesterday.length ? 'Вчера' : 'Раньше') + earlier.map(ledgerRow).join('') : '') + forYou(), 'tasksfilter')}
-      ${btn('pay', 'Я оплатил улыбкой', 'fx-cta')}
-    </section>`;
-  }
+  const partnerRow = p => prow({tone: R.TASKS[p.category]?.tone || 'green', icon: R.TASKS[p.category]?.icon || 'book', title: escapeHTML(p.name), sub: catalog.categories[p.category], val: `${fmtRate(partnerRate(p))}%`}, {action: 'partner', id: p.id});
 
-  /* ---------- 04 Награды (вкладка «Бейджи») ---------- */
-  function dateLabel(d) {
-    if (d === today()) return 'Сегодня';
-    if (d === today() - 1) return 'Вчера';
-    return new Intl.DateTimeFormat('ru-RU', {day: 'numeric', month: 'long', timeZone: 'UTC'}).format(new Date(d * 864e5));
+  /* ---------- Оплата ---------- */
+  function pSmilePay() {
+    const lv = levelIndex();
+    return page('Оплата улыбкой', `<button class="p-bigface" data-action="pay" aria-label="Оплатить улыбкой">${mascot()}</button>
+      ${pbtn('pay', 'Оплатить улыбкой')}
+      ${h3('Где платить', more('На карте', 'map'))}
+      <div id="live-map" class="p-map" aria-label="Карта терминалов с оплатой улыбкой, Якутск"></div>
+      ${list(partners().sort((a, b) => partnerRate(b) - partnerRate(a)).slice(0, 4).map(partnerRow).join(''))}
+      ${h3('Ещё улыбкой')}
+      ${list(prow({tone: 'green', icon: 'bank', title: 'Госуслуги и ЖКХ', sub: 'Подтверждение вместо СМС'}, {action: 'gosall', chevron: true}) +
+        prow({tone: 'blue', icon: 'shield', title: 'Привилегии', sub: `Открыто ${PRIVILEGES.filter(p => lv >= p[6]).length} из ${PRIVILEGES.length}`}, {action: 'privall', chevron: true}))}`, {back: true});
   }
-  function collection() {
-    const st = streak(), L = ledger(), s = state(), frozen = (s.frozenDays || []).includes(today());
-    const groups = [];
-    for (const e of L) { const g = groups[groups.length - 1]; if (g && g.day === e.day) g.list.push(e); else groups.push({day: e.day, list: [e]}); }
-    const shown = filters.award === 'Все' ? groups : groups.map(g => ({...g, list: g.list.filter(e => filters.award === 'Серии' ? e.key.startsWith('streak') || e.key === 'bonus' : !e.key.startsWith('streak'))})).filter(g => g.list.length);
-    const best = streak(true);
-    const badges = BADGES.map(([n, title, , tone], i) => {
-      const won = best >= n;
-      return btn('badge', `<i class="fx-ava ${won ? tone : 'locked'}">${ic(won ? 'flash' : 'lock')}</i><span>${title}</span><small>${won ? 'Получен' : `${Math.min(best, n)} из ${n}`}</small>`, 'fx-badge', `data-id="${i}"`);
-    }).join('');
-    return `<section class="fx-screen"><header class="fx-hero greeny">
-        ${big(st, dayWord(st))}
-        ${btn('freeze', frozen ? 'Серия заморожена' : 'Заморозить серию', 'fx-btn fx-btn-hero', frozen ? 'disabled' : '')}
-      </header>
-      ${sheet('Награды и квесты', (shown.length ? shown.map(g => dayLabel(dateLabel(g.day)) + g.list.map(ledgerRow).join('')).join('') : '<p class="fx-empty">Оплатите покупку улыбкой — здесь появится первая награда.</p>') +
-        dayLabel('Бейджи') + `<div class="fx-badges">${badges}</div>`, 'awardsfilter')}
-    </section>`;
+  // Ждём оплату с терминала: результат приходит с сервера сам.
+  function payWait({status, partner}) {
+    const p = partner && catalog.partners.find(x => x.id === partner);
+    const text = {wait: ['Ждём оплату', 'На кассе выберите оплату улыбкой и посмотрите в камеру терминала.'], offline: ['Нет связи с сервером', 'Оплата на кассе пройдёт как обычно. Результат появится, когда вернётся связь.'], login: ['Нужен вход', 'Войдите по номеру, чтобы оплаты засчитывались.']}[status];
+    return `<section class="p-wait ${status}">${mascot()}
+      <h2 id="sheet-title">Посмотрите в терминал</h2><p>${text[1]}</p>
+      ${p ? `<div class="p-wait-at"><strong>${escapeHTML(p.name)}</strong><span>кэшбэк ${fmtRate(partnerRate(p))}%</span></div>` : ''}
+      <span class="p-live" role="status"><i></i>${text[0]}</span>
+      ${status === 'login' ? btn('serverlogin', 'Войти по номеру', 'p-btn') : status === 'offline' ? btn('payretry', 'Проверить связь', 'p-btn') : '<a class="p-btn p-btn-light" href="#map">Где платить рядом</a>'}
+      <small class="p-env">Тестовая среда: деньги не списываются</small></section>`;
   }
+  const RULE_TEXT = {
+    min_amount: 'Покупка меньше 100 ₽ продлевает серию, но не даёт опыт.',
+    split_purchase: 'Две оплаты в одной точке за 10 минут считаются одной.',
+    daily_cap: 'Сегодня уже 5 зачётных оплат — это предел.',
+    velocity: 'Оплаты в разных городах слишком быстро. Награда на проверке.',
+    family_card: 'Этой картой сегодня уже платили в семье.',
+    refund: 'Покупка возвращена, награда отменена.'
+  };
+  // Результат: сначала деньги (прошла ли оплата), потом отдельно — что она дала.
+  function success({payment: e, gain = 0, earned = []}) {
+    const simple = state().simpleMode, counted = e.refunded ? 'none' : (e.counted || 'full'), st = streak();
+    const badge = earned.find(x => x.art), task = earned.find(x => R.TASKS[x.key] || x.key === 'weekly'), n = R.next(state(), today(), opts())[0];
+    const who = e.member && e.member !== 'me' ? (state().family || []).find(m => m.id === e.member)?.name : '';
+    const when = new Intl.DateTimeFormat('ru-RU', {hour: '2-digit', minute: '2-digit'}).format(new Date(e.ts || Date.now()));
+    const items = counted === 'none' ? [] : [
+      e.cashback ? ['percent', `Кэшбэк +${fmt(e.cashback)} ₽`, `${fmtRate(e.cashbackRate)}% вместо ${R.CARD_RATE}% картой`] : null,
+      ['flash', `Серия ${st} ${dayWord(st)}`, R.streakBonus(st) ? `+${fmtRate(R.streakBonus(st))}% к следующим покупкам` : 'Прибавка к кэшбэку — с 3 дней'],
+      !simple && gain > 0 ? ['star', `+${gain} XP`, task ? task.title : 'Опыт начислен'] : null
+    ].filter(Boolean);
+    return `<section class="p-result ${simple ? 'simple' : ''}">
+      <div class="p-result-ok" aria-hidden="true">${ic('check')}</div>
+      <h2 id="sheet-title">${who ? `${escapeHTML(who)}: оплата прошла` : 'Оплата прошла'}</h2>
+      <p class="p-result-sum">${fmt(e.amount)} ₽</p>
+      <p class="p-result-where">${escapeHTML(e.partner || '')} · ${when} ${e.source === 'bank' ? '' : testTag()}</p>
+      ${badge ? `<div class="p-newbadge">${badgeArt(badge.art)}<span><small>Новый бейдж</small><strong>${escapeHTML(badge.sub.replace(/^Бейдж «|»$/g, ''))}</strong></span></div>` : ''}
+      ${items.length ? `<div class="p-got">${items.map(([i, t, d]) => `<div>${ic(i)}<span><strong>${t}</strong><small>${d}</small></span></div>`).join('')}</div>`
+        : `<div class="p-nogot"><strong>Награда не начислена</strong><span>${RULE_TEXT[e.rule] || escapeHTML(e.reason || '')} Сама оплата прошла.</span></div>`}
+      ${counted === 'streak' ? `<p class="p-note">${RULE_TEXT[e.rule] || ''}</p>` : ''}
+      ${!simple && n && counted !== 'none' ? nextCard(n) : ''}
+      ${btn('close', 'Готово', 'p-btn')}</section>`;
+  }
+  function gosList() { return list((window.smileGosList || []).map(([id, title, sub, sum]) => prow({tone: 'green', icon: 'bank', title, sub, val: `${fmt(sum)} ₽`}, {action: 'gospay', id})).join('')); }
 
-  /* ---------- Задания: бонус дня, кэшбэк месяца, цели и друзья ---------- */
-  function quests() {
-    const s = state(), t = today(), {rows, done} = dailyTasks(), bonus = (s.bonusDays || []).includes(t);
-    const chosen = cashbackChosen().map(c => cashbackOptions().find(o => o[0] === c)?.[1]).filter(Boolean);
-    const fam = features.familyStreak(s.events, t);
-    return `<section class="fx-screen"><header class="fx-hero violet">
-        ${big(`${done + (bonus ? 1 : 0)}/4`, 'заданий')}
-        ${btn('dailybonus', bonus ? 'Бонус дня получен' : 'Забрать бонус дня · +10 XP', 'fx-btn fx-btn-hero', bonus ? 'disabled' : '')}
-      </header>
-      ${sheet('Задания', dayLabel('Сегодня') + rows.join('') + row({tone: 'greeny', icon: 'flash', title: 'Бонус дня', sub: bonus ? 'Получен · заходите завтра' : 'Энергия за ежедневный вход', val: bonus ? `${ic('check', 'fx-done')}+10 XP` : '+10 XP', action: 'dailybonus', cls: bonus ? 'done' : ''}) +
-        dayLabel('Кэшбэк месяца') + row({tone: 'orange', icon: 'percent', title: '4 категории на месяц', sub: escapeHTML(chosen.join(', ')), val: 'до 10%', action: 'cashback', chevron: true}) +
-        dayLabel('Цели и друзья') +
-        row({tone: 'green', icon: 'target', title: 'Цель недели', sub: s.goal ? `${goalDays()} из ${s.goal.target} дн.${goalDone() ? ' · выполнена' : ''}` : 'Выберите привычную покупку', val: '+150 XP', action: 'goal'}) +
-        row({tone: 'magenta', icon: 'people', title: 'Семейный стрик', sub: 'День засчитан, если платил кто-то из семьи', val: `${fam} ${dayWord(fam)}`, action: 'family'}) +
-        row({tone: 'blue', icon: 'heart', title: 'Вместе теплее', sub: 'Пригласите друга платить улыбкой', val: '+100 XP', action: 'duo'}) +
-        row({tone: 'violet', icon: 'trophy', title: 'Рейтинг города', sub: 'Статус «Надёжный гражданин»', href: 'ranking', chevron: true}) +
-        row({tone: 'warning', icon: 'game', title: 'Северные пары', sub: 'Мини-игра после трёх дней с оплатой', val: '+50 XP', action: 'gameinfo'}))}
-    </section>`;
-  }
-
-  /* ---------- Улыбка: виртуальная карта, карта мест, госплатежи, привилегии ---------- */
+  /* ---------- Привилегии, уровень, кэшбэк ---------- */
   const PRIVILEGES = [
-    ['support', 'headset', 'blue', 'Быстрая поддержка', 'Чат без очереди для пользователей Smile Pay', 'Обращения клиентов Smile Pay идут в отдельную очередь: ответ в среднем за минуту.', 0],
-    ['pension', 'piggy', 'violet', 'Кэшбэк на пенсию', 'Часть кэшбэка — на накопления или в НПФ', 'Выберите, какую долю кэшбэка за улыбки отправлять на накопительный счёт или в НПФ.', 0],
-    ['tax', 'bank', 'green', 'Госбонусы', 'За госпошлины, штрафы, ЖКХ и налоги', 'Платежи через Госуслуги с подтверждением улыбкой дают госбонусы: ими можно оплатить следующую госпошлину.', 0],
-    ['docs', 'doc', 'warning', 'Документы улыбкой', 'Подтверждение паспортных данных взглядом', 'Обновить паспортные данные в банке можно без визита в офис: подтвердите изменения улыбкой.', 1],
-    ['courses', 'book', 'orange', 'Кэшбэк на обучение', 'Бонусы можно тратить на курсы', 'Накопленные бонусы можно направить на онлайн-курсы и книги у партнёров.', 1],
-    ['installment', 'calendar', 'magenta', 'Рассрочка 0%', 'До 6 месяцев у партнёров', 'Беспроцентная рассрочка у партнёров Smile Pay для клиентов с уровнем «Иней» и выше.', 2],
-    ['citizen', 'shield', 'greeny', 'Надёжный гражданин', 'Приоритет и повышенный кредитный лимит', 'Статус в рейтинге города: регулярные оплаты улыбкой без нарушений антифрода. Даёт приоритетное обслуживание и повышенный лимит.', 3]
+    ['support', 'headset', 'blue', 'Быстрая поддержка', 'Чат без очереди', 'Обращения клиентов Сбер Улыбки идут в отдельную очередь.', 0],
+    ['pension', 'piggy', 'violet', 'Кэшбэк на накопления', 'Часть кэшбэка — на счёт или в НПФ', 'Выберите, какую долю кэшбэка отправлять на накопительный счёт или в НПФ.', 0],
+    ['tax', 'bank', 'green', 'Госбонусы', 'За ЖКХ, штрафы и налоги', 'Платежи с подтверждением улыбкой дают бонусы на следующую госпошлину.', 0],
+    ['docs', 'doc', 'orange', 'Документы улыбкой', 'Обновление данных без офиса', 'Обновите паспортные данные в банке без визита: подтвердите улыбкой.', 1],
+    ['courses', 'book', 'pink', 'Кэшбэк на обучение', 'Курсы и книги у партнёров', 'Бонусы можно направить на онлайн-курсы и книги у партнёров.', 1],
+    ['installment', 'calendar', 'violet', 'Рассрочка 0%', 'До 6 месяцев у партнёров', 'Беспроцентная рассрочка у партнёров Сбер Улыбки.', 2],
+    ['citizen', 'shield', 'green', 'Надёжный гражданин', 'Приоритет и повышенный лимит', 'Статус за регулярные оплаты без нарушений антифрода: приоритетное обслуживание и повышенный лимит.', 3],
+    ['max', 'percent', 'orange', '+1% к кэшбэку', 'Во всех категориях', 'Уровень «Алмаз» прибавляет 1% к любому кэшбэку улыбкой.', 4]
   ];
-  function smilepay() {
-    const s = state(), lv = levelIndex();
-    const partners = catalog.partners.filter(p => !p.id.startsWith('msk'));
-    const gos = (window.smileGosList || []);
-    return `<section class="fx-screen"><header class="fx-hero blue">
-        <div class="fx-vcard"><div class="fx-vcard-top"><strong>Smile Pay</strong><span>Виртуальная карта</span></div>${ic('face', 'fx-vcard-face')}<div class="fx-vcard-bottom"><span>•• 4512</span><small>${escapeHTML(s.preferredCard || 'Карта Сбера')} · оплата взглядом</small></div></div>
-        <div class="fx-fabs">${fab('Оплатить', 'face', 'pay')}${fab('Карта', 'map', 'scrollmap')}${fab('Привилегии', 'star', 'scrollprivileges')}</div>
-      </header>
-      ${sheet('Где платить улыбкой', `<p class="fx-note">Кэшбэк улыбкой — до ${Math.max(...cashbackOptions().filter(o => cashbackChosen().includes(o[0])).map(o => o[2]))}% в выбранных категориях. Картой — 1%.</p>
-        <div id="live-map" class="fx-map" aria-label="Карта терминалов с оплатой улыбкой, Якутск"></div>
-        ${partners.map(p => row({tone: cashbackRate(p.category) > 1 ? 'greeny' : 'grey', icon: TASKS[p.category]?.icon || 'pin', title: escapeHTML(p.name), sub: catalog.categories[p.category], val: `${cashbackRate(p.category)}%`, action: 'partner', id: p.id})).join('')}
-        ${(s.places || []).length ? dayLabel('Мои места') + s.places.map(p => row({tone: 'violet', icon: 'pin', title: escapeHTML(p.name), sub: escapeHTML(p.address || 'Точка на карте'), action: 'pick', id: p.id})).join('') : ''}
-        ${btn('addplace', 'Отметить своё место', 'fx-btn fx-btn-light fx-btn-wide')}
-        ${dayLabel('Госуслуги и ЖКХ')}
-        ${gos.map(([id, title, sub, sum]) => row({tone: 'green', icon: id === 'gos-fine' || id === 'gos-tax' ? 'bank' : 'home', title, sub: `${sub} · госбонус +70 XP`, val: `${fmt(sum)} ₽`, action: 'gospay', id})).join('')}
-        <div id="privileges">${dayLabel('Привилегии Smile Pay')}</div>
-        ${PRIVILEGES.map(([id, icon, tone, title, sub, , need]) => row({tone: lv >= need ? tone : 'locked', icon: lv >= need ? icon : 'lock', title, sub: lv >= need ? sub : `Откроется на уровне «${levels[need]}»`, action: 'privilege', id, chevron: true})).join('')}`)}
-    </section>`;
-  }
+  const opened = p => levelIndex() >= p[6] || (p[0] === 'citizen' && streak(true) >= 14);
+  const privList = () => list(PRIVILEGES.map(p => prow({tone: opened(p) ? p[2] : 'miss', icon: opened(p) ? p[1] : 'lock', title: p[3], sub: opened(p) ? p[4] : `С уровня «${R.LEVELS[p[6]].name}»`}, {action: 'privilege', id: p[0], chevron: true})).join(''));
   function privilege(id) {
     const p = PRIVILEGES.find(x => x[0] === id);
     if (!p) return null;
-    const [, icon, tone, title, , text, need] = p, open = levelIndex() >= need;
-    return {title, html: `<div class="fx-sheet-ava"><i class="fx-ava ${open ? tone : 'locked'}">${ic(open ? icon : 'lock')}</i></div><p>${text}</p><p class="fx-note">${open ? 'Доступно на вашем уровне.' : `Откроется на уровне «${levels[need]}». Сейчас — «${levelName()}», ${fmt(xp())} XP из ${fmt(levelSteps[need])}.`}</p>${btn('close', 'Понятно', 'fx-btn')}`};
-  }
-  function cashbackSheet(draft) {
-    return `<p class="fx-note">Выберите 4 категории на ${new Intl.DateTimeFormat('ru-RU', {month: 'long', timeZone: 'UTC'}).format(new Date(today() * 864e5))}. Спонсор месяца меняется каждый месяц.</p>
-      <div class="fx-choice-grid">${cashbackOptions().map(([id, title, rate, icon]) => btn('cbtoggle', `<i class="fx-ava ${draft.includes(id) ? 'greeny' : 'grey'}">${ic(icon)}</i><span>${escapeHTML(title)}</span><b>${rate}%</b>`, 'fx-choice' + (draft.includes(id) ? ' on' : ''), `data-id="${id}" aria-pressed="${draft.includes(id)}"`)).join('')}</div>
-      ${btn('cbsave', draft.length === 4 ? 'Сохранить' : `Выбрано ${draft.length} из 4`, 'fx-btn', draft.length === 4 ? '' : 'disabled')}`;
-  }
-
-  /* ---------- Рейтинг города ---------- */
-  function ranking() {
-    const mode = filters.rank;
-    const lists = {'Друзья': [['Саша', 71], ['Тимур', 58], ['Дарья', 52], ['Миша', 44], ['Лена', 41]], 'Города': [['Якутск', 12480], ['Новосибирск', 11902], ['Казань', 10245], ['Иркутск', 9870], ['Томск', 9420]], 'Весь Сбер': [['Саша', 171], ['Артём', 158], ['Дарья', 152], ['Лена', 141], ['Миша', 132]]};
-    const tones = ['greeny', 'magenta', 'blue', 'orange', 'warning'];
-    const members = lists[mode].map(([n, sc], i) => ({n, sc, tone: tones[i]}));
-    if (mode !== 'Города') members.push({n: name() + ' (вы)', sc: fullEvents().length, tone: 'violet', me: true});
-    members.sort((a, b) => b.sc - a.sc || Number(!!b.me) - Number(!!a.me));
-    const mePlace = members.findIndex(m => m.me) + 1;
-    const citizen = levelIndex() >= 3 || streak(true) >= 14;
-    return `<section class="fx-screen"><header class="fx-hero magenta">
-        ${big(mode === 'Города' ? '1' : mePlace, mode === 'Города' ? 'место · Якутск' : 'место')}
-        <div class="fx-segment">${Object.keys(lists).map(k => btn('filterrank', k, k === mode ? 'on' : '', `data-id="${k}" aria-pressed="${k === mode}"`)).join('')}</div>
-      </header>
-      ${sheet(mode === 'Города' ? 'Битва городов' : 'Лига улыбок', row({tone: citizen ? 'greeny' : 'locked', icon: citizen ? 'shield' : 'lock', title: 'Надёжный гражданин', sub: citizen ? 'Статус получен: приоритет и повышенный лимит' : 'Уровень «Айсберг» или серия 14 дней', action: 'privilege', id: 'citizen', chevron: true}) +
-        dayLabel(mode === 'Города' ? 'Оплаты улыбкой за неделю' : 'Оплаты улыбкой') +
-        members.map((m, i) => `<div class="fx-row${m.me ? ' me' : ''}"><i class="fx-ava ${m.tone} fx-initial">${escapeHTML(String(m.n).slice(0, 1))}</i><span class="fx-row-main"><strong>${i + 1}. ${m.n}</strong><small>${mode === 'Города' ? 'Город' : 'Лига улыбок'}</small></span><span class="fx-row-val">${fmt(m.sc)}</span></div>`).join('') +
-        `<p class="fx-note">Соперники и города приведены для примера. Реальный челлендж — по коду с другом.</p>${btn('duo', 'Пригласить друга · +100 XP', 'fx-btn fx-btn-wide')}`)}
-    </section>`;
-  }
-
-  /* ---------- 06 Профиль (вкладка «Ещё») ---------- */
-  function profile() {
-    const s = state(), lv = levelIndex();
-    return `<section class="fx-screen fx-profile"><header class="fx-hero greeny fx-hero-short"></header>
-      <div class="fx-sheet fx-profile-sheet">
-        <div class="fx-avatar"><span>${escapeHTML((s.nickname || 'А').slice(0, 1))}</span><i>${ic('camera')}</i></div>
-        <h2 class="fx-profile-name">${name()}</h2>
-        ${row({tone: 'info', icon: 'call', title: escapeHTML(s.phone || '+7 900 000-00-00'), sub: 'Телефон · Сбер ID', action: 'editname'})}
-        ${row({tone: 'blue', icon: 'mail', title: escapeHTML(s.email || 'Добавить почту'), sub: 'Эл. почта', action: 'editname'})}
-        ${row({tone: 'warning', icon: 'level', title: 'Мой уровень', sub: `${levels[lv]} · ${fmt(xp())} XP`, action: 'level', chevron: true})}
-        ${row({tone: 'magenta', icon: 'bell', title: 'Уведомления', action: 'updates'})}
-        ${row({tone: 'violet', icon: 'question', title: 'Как это работает', action: 'help'})}
-        ${row({tone: 'orange', icon: 'settings', title: 'Настройки', action: 'settings'})}
-        ${row({tone: 'error', icon: 'logout', title: 'Выйти', action: 'logout', cls: 'danger'})}
-      </div>
-    </section>`;
-  }
-  function settingsSheet() {
-    const s = state();
-    const ages = {'18-29': 'до 30', '30-44': '30–44', '45-59': '45–59', '60+': '60 и старше'};
-    return row({tone: 'warning', icon: 'sun', title: 'Простой режим', sub: s.simpleMode ? 'Включён · крупно, одна главная кнопка, озвучка' : 'Для старшего поколения: крупно и без лишнего', action: 'togglesimple'}) +
-      row({tone: 'blue', icon: 'people', title: 'Возраст', sub: s.ageGroup ? ages[s.ageGroup] + ' · из профиля банка' : 'Для простого режима', action: 'agegroup'}) +
-      row({tone: 'green', icon: 'piggy', title: 'Куда направлять бонусы', sub: {savings: 'На накопительный счёт', charity: 'В благотворительный фонд'}[s.bonusTarget] || 'Игровой счёт', action: 'bonustarget'}) +
-      row({tone: 'magenta', icon: 'heart', title: 'Семья', sub: (s.family || []).length ? `${s.family.length} участн. · общий стрик` : 'Общий стрик для близких', action: 'family'}) +
-      row({tone: 'violet', icon: 'camera', title: 'Биометрия', sub: 'Пройти четыре движения заново', action: 'registration'}) +
-      row({tone: 'error', icon: 'bell', title: 'Уведомления «рядом»', sub: s.geoNotify ? 'Включены · музеи и партнёры поблизости' : 'Подскажем, где рядом заплатить улыбкой', action: 'geonotify'}) +
-      row({tone: 'blue', icon: 'shield', title: 'Аккаунт и данные', sub: window.smileApi?.session ? 'Хранятся на сервере · сессии и IP' : 'Войти по номеру и хранить на сервере', action: 'account'}) +
-      row({tone: 'info', icon: 'lock', title: 'Данные и камера', sub: 'Что хранится и где', action: 'privacy'}) +
-      row({tone: 'green', icon: 'home', title: 'СберБанк Онлайн', sub: 'Кнопка Сбер Улыбки — под QR и «щитом»', action: 'gobank'}) +
-      row({tone: 'orange', icon: 'shield', title: 'Режим эксперта', sub: s.expert ? 'Включён · антифрод и сценарии' : 'Для жюри: правила антифрода и сценарии', action: 'toggleexpert'});
+    const need = R.LEVELS[p[6]], left = need.at - xp(), open = opened(p);
+    return {title: p[3], html: `<p class="p-lead">${p[5]}</p>${open ? '<p class="p-ok">Доступно на вашем уровне</p>' : bar(Math.round(xp() * 100 / need.at)) + `<p class="p-note">Ещё ${fmt(left)} XP до уровня «${need.name}»</p>`}<p class="p-note">${id === 'max' ? 'Уже действует в тестовой среде.' : 'Услугу подключает банк — в тестовой среде показано описание.'}</p>${btn('close', 'Понятно', 'p-btn')}`};
   }
   function levelSheet() {
-    const points = xp(), i = levelIndex(points), next = levelSteps[i + 1];
-    return `<div class="fx-sheet-ava"><i class="fx-ava warning">${ic('level')}</i></div>${big(fmt(points), 'XP')}
-      <p>Уровень ${i + 1} · «${levels[i]}»${next ? `. До «${levels[i + 1]}» — ${fmt(next - points)} XP.` : '. Максимальный уровень.'}</p>
-      <div class="fx-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${next ? Math.round((points - levelSteps[i]) * 100 / (next - levelSteps[i])) : 100}"><i style="width:${next ? Math.round((points - levelSteps[i]) * 100 / (next - levelSteps[i])) : 100}%"></i></div>
-      <div class="fx-levels">${levels.map((l, k) => `<span class="${k <= i ? 'on' : ''}"><b>${k + 1}</b>${l}<small>${fmt(levelSteps[k])} XP</small></span>`).join('')}</div>
-      <p class="fx-note">Опыт дают задания дня, серии и бейджи. Оплаты, которые не прошли антифрод, опыт не приносят.</p>${btn('close', 'Понятно', 'fx-btn')}`;
+    const points = xp(), i = levelIndex(), nx = R.LEVELS[i + 1];
+    return `<p class="p-result-sum">${fmt(points)} XP</p>${nx ? bar(Math.round((points - R.LEVELS[i].at) * 100 / (nx.at - R.LEVELS[i].at))) + `<p class="p-note">Ещё ${fmt(nx.at - points)} XP до «${nx.name}»</p>` : '<p class="p-ok">Максимальный уровень</p>'}
+      <div class="p-ladder">${R.LEVELS.map((l, k) => `<div class="${k < i ? 'done' : k === i ? 'now' : ''}"><b>${k < i ? ic('check') : k + 1}</b><span><strong>${l.name}</strong><small>${l.gives}</small></span><em>${fmt(l.at)} XP</em></div>`).join('')}</div>
+      ${btn('privall', 'Все привилегии', 'p-btn')}`;
+  }
+  function cashbackSheet(draft) {
+    return `<p class="p-note">Выберите 4 категории на ${new Intl.DateTimeFormat('ru-RU', {month: 'long', timeZone: 'UTC'}).format(new Date(today() * 864e5))}</p>
+      <div class="p-choices">${R.cashbackOptions(today()).map(([id, title, rate, icon]) => btn('cbtoggle', `${ic(draft.includes(id) ? 'check' : icon)}<span>${escapeHTML(title)}</span><b>${rate}%</b>`, 'p-choice' + (draft.includes(id) ? ' on' : ''), `data-id="${id}" aria-pressed="${draft.includes(id)}"`)).join('')}</div>
+      ${btn('cbsave', draft.length === 4 ? 'Сохранить' : `Выбрано ${draft.length} из 4`, 'p-btn', draft.length === 4 ? '' : 'disabled')}`;
   }
 
-  /* ---------- 05 Успех оплаты ---------- */
-  function success({event, gain, earned = []}, title) {
-    const st = streak(), badge = earned.find(e => e.key.startsWith('streak-')), task = earned.find(e => !e.key.startsWith('streak-'));
-    const counted = event.counted || 'full';
-    const head = title || (counted === 'none' ? 'Оплата прошла' : counted === 'streak' ? 'Серия продлена' : 'Улыбка засчитана!');
-    const text = counted === 'none' ? escapeHTML(event.reason || 'Оплата не засчитана в прогресс.')
-      : badge ? `Серия ${st} ${dayWord(st)}. Новый бейдж «${badge.sub.replace(/^Бейдж «|»$/g, '')}»`
-      : task ? `Серия ${st} ${dayWord(st)}. Задание «${task.title}» выполнено`
-      : counted === 'streak' ? `Серия ${st} ${dayWord(st)}. ${escapeHTML(event.reason || '')}`
-      : `Серия ${st} ${dayWord(st)}. Задание по этой категории сегодня уже засчитано`;
-    return `<section class="fx-success-view">
-      ${asterisk(counted === 'none' ? '#E4E9F2' : '#BEFF6C', 'pop')}
-      <h2 id="sheet-title">${head}</h2>
-      <p>${text}</p>
-      ${counted === 'full' && gain > 0 ? btn('claim', `Забрать +${gain} XP`, 'fx-btn', `data-id="${gain}"`) : btn('close', 'Понятно', 'fx-btn')}
-    </section>`;
-  }
-
-  /* ---------- Старая коллекция достижений: детали бейджей и счёт ---------- */
-  function awards() {
-    return BADGES.map(([n, title, xpVal], i) => [title, 'Серии', String(n), streak(true), n, `Платите улыбкой ${n} ${dayWord(n)} подряд — бейдж и +${xpVal} XP.`, i]);
-  }
-
-  /* ================= Новый дизайн (Figma «СБЕР POLAR X», страница «прототипы», кадры 85, 2–13) ================= */
-  // Иллюстрации дизайнера (Figma «работаем»): маскот Улыбки, лёд, «серия под защитой», стикеры бейджей.
-  const art = (file, cls = '', alt = '') => `<img class="p-art ${cls}" src="art/${file}" alt="${alt}"${alt ? '' : ' aria-hidden="true"'} draggable="false">`;
-  const mascot = (cls = '') => art('mascot-pay.svg', 'p-mascot ' + cls);
-  const STICKER = {'Первооткрыватель': 'pioneer', 'Молния': 'bolt', 'Кофеман': 'coffee', 'Город улыбается': 'podium', 'Искра': 'sparkle', 'Северное сияние': 'party'};
-  const badgeArt = (name, cls = '') => art(`badge-${STICKER[name] || 'sparkle'}.webp`, 'p-sticker ' + cls);
-  const logo = () => `<div class="p-logo">${ic('face', 'p-logo-ic')}<span>сбер улыбка</span></div>`;
-  const pbtn = (action, label, extra = '') => btn(action, label, 'p-btn', extra);
-  const pcard = (inner, cls = '') => `<div class="p-card ${cls}">${inner}</div>`;
-  const tag = text => `<span class="p-tag">${text}</span>`;
-  const back = () => btn('back', 'Назад', 'p-back');
-  const prow = (r, opts = {}) => {
-    const inner = `<i class="p-ava ${r.tone}">${ic(r.icon)}</i><span class="p-row-main"><strong>${r.title}</strong>${r.sub ? `<small>${r.sub}</small>` : ''}</span>${r.val ? `<span class="p-row-val">${r.val}</span>` : ''}${opts.chevron ? ic('chev-right', 'p-chev') : ''}`;
-    if (opts.href) return `<a class="p-row ${opts.cls || ''}" href="#${opts.href}">${inner}</a>`;
-    if (opts.action) return `<button class="p-row ${opts.cls || ''}" data-action="${opts.action}"${opts.id ? ` data-id="${opts.id}"` : ''}>${inner}</button>`;
-    return `<div class="p-row ${opts.cls || ''}">${inner}</div>`;
-  };
-  const greeting = () => { const h = new Date().getHours(); return h < 6 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
-  const firstName = () => escapeHTML((state().nickname || 'Иван').split(' ')[0]);
-  // Задания дня: что показываем и как выполнить (кадры 10 и 13).
-  const TASK_INFO = {
-    coffee: {title: 'Улыбнись в кофейне', sub: 'Партнёр · кофейня', xp: 80, tone: 'teal', icon: 'coffee', how: 'Оплати заказ улыбкой в кофейне-партнёре. Посмотри в камеру терминала и дождись подтверждения оплаты.', partner: 'ykt-coffee-07'},
-    weekly: {title: '3 оплаты за неделю', sub: '', xp: 120, tone: 'yellow', icon: 'monitor', how: '', partner: 'ykt-shop-03'},
-    transport: {title: 'Оплата в метро', sub: 'Транспорт', xp: 50, tone: 'violet', icon: 'bus', how: 'Оплати проезд улыбкой: посмотри в камеру терминала в салоне. Поездки дешевле 100 ₽ тоже считаются.', partner: 'ykt-metro-01'}
-  };
-  const weekCount = () => new Set(fullEvents().filter(e => weekStart(e.day) === weekStart(today())).map(e => e.id)).size;
-  function taskState(key) {
-    const t = TASK_INFO[key], L = ledger();
-    const done = key === 'weekly' ? L.some(e => e.key === 'weekly' && weekStart(e.day) === weekStart(today())) : L.some(e => e.key === key && e.day === today());
-    const sub = key === 'weekly' ? `Прогресс ${Math.min(weekCount(), 3)} из 3` : t.sub;
-    const how = key === 'weekly' ? (done ? 'Задание выполнено: три оплаты улыбкой на этой неделе.' : `Оплати улыбкой ещё ${3 - Math.min(weekCount(), 3)} раз(а) на этой неделе. ${Math.min(weekCount(), 3)} из 3 уже засчитаны.`) : t.how;
-    return {...t, key, done, sub: done ? 'Выполнено' : sub, how, val: done ? `${ic('check', 'p-done')}+${t.xp} XP` : `+${t.xp} XP`};
-  }
-  const taskRows = keys => keys.map(k => { const t = taskState(k); return prow(t, {action: 'task', id: k, cls: t.done ? 'done' : ''}); }).join('');
-
-  // Кадр 85 — Вход
-  function pWelcome() {
-    return `<section class="p-welcome">
-      <div class="p-welcome-top">${logo()}<img class="p-welcome-art" src="onboarding-money.webp" alt="" width="170" height="170"><span class="p-pill-white">Оплата без карты и телефона</span></div>
-      <div class="p-welcome-sheet">
-        <h1>Оплата с помощью улыбки</h1>
-        <p>Выполняйте задания, сохраняйте серию и открывайте награды за каждую улыбку.</p>
-        <a class="p-btn" href="#phone">Войти через Сбер ID</a>
-        <button class="p-link" data-action="existing">Биометрия уже есть — войти улыбкой</button>
-        <button class="p-lang" data-action="lang"><span class="fx-flag" aria-hidden="true"></span>Русский${ic('chev-down')}</button>
-      </div>
-    </section>`;
-  }
-  // Кадр 2 — Вход по номеру (демо-номер подставлен, его можно заменить)
-  function pPhone(digits = '') {
-    const shown = digits ? phoneText(digits) : '900 000-00-00';
-    return `<section class="p-screen p-phone">
-      <a class="p-back-link" href="#welcome" aria-label="Назад">${ic('arrow-left')}</a>
-      <h1 class="p-title">Вход</h1><p class="p-sub">Один Сбер ID — и всё готово</p>
-      <div class="p-field"><small>Номер телефона</small><b>+7 <span id="phone-digits"${digits ? '' : ' class="demo"'}>${shown}</span><i class="fx-caret"></i></b></div>
-      <small class="p-hint" id="phone-hint">${digits ? (digits.length === 10 ? 'Номер введён' : 'Введите 10 цифр') : 'Демонстрационный номер'}</small>
-      <p class="p-legal">Продолжая, вы принимаете условия использования сервиса и обработки данных.</p>
-      ${pbtn('phonenext', 'Продолжить', digits && digits.length !== 10 ? 'disabled' : '')}
-      <div class="p-keypad" role="group" aria-label="Цифровая клавиатура">${keypadKeys.map(([k, letters]) => !k ? '<span></span>' : k === 'del' ? btn('phonedel', ic('backspace'), 'p-key p-key-del', 'aria-label="Стереть"') : btn('phonekey', `${k}${letters ? `<small>${letters}</small>` : ''}`, 'p-key', `data-id="${k}"`)).join('')}</div>
-    </section>`;
-  }
-  // Кадр 3 — Главная
-  function pHome() {
-    const points = xp(), i = levelIndex(points), next = levelSteps[i + 1], st = streak(), fz = freezesLeft();
-    const pct = next ? Math.round((points - levelSteps[i]) * 100 / (next - levelSteps[i])) : 100;
-    const s = state(), b = features.budget(s.events, today()), fam = features.familyStreak(s.events, today());
-    const pause = s.pauseOffer?.day === today() && features.daysSinceSmile(s.events, today()) >= 3 ? s.pauseOffer : null;
-    const offer = pause ? catalog.offers.find(o => o.id === pause.offerId) : null;
-    return `<section class="p-screen p-home">
-      ${logo()}
-      <h2 class="p-hello">${greeting()}, ${firstName()}</h2>
-      ${pStarter()}
-      <button class="p-level" data-action="level">
-        <small>ВАШ УРОВЕНЬ УЛЫБКИ</small><strong>${fmt(points)} XP</strong>
-        <span class="p-level-pill">Уровень ${i + 1}</span>
-        <i class="p-progress"><em style="width:${pct}%"></em></i>
-        <small class="p-level-next">${next ? `До уровня ${i + 2} — ${fmt(next - points)} XP` : 'Максимальный уровень'}</small>
-      </button>
-      <div class="p-chips"><a class="p-chip light" href="#streak">${st} ${dayWord(st)} подряд</a><a class="p-chip teal" href="#freeze">${fz} ${plural(fz, 'заморозка', 'заморозки', 'заморозок')}</a></div>
-      <h3 class="p-h3">Задания дня</h3>
-      ${taskRows(['coffee', 'weekly', 'transport'])}
-      ${offer ? prow({tone: 'orange', icon: 'gift', title: 'Давно не виделись', sub: escapeHTML(offer.title), val: 'Оффер'}, {action: 'pauseoffer'}) : ''}
-      ${prow({tone: 'violet', icon: 'trophy', title: 'Рейтинг Якутска', sub: s.lb?.me ? `Вы на ${s.lb.me.rank}-м месте из ${s.lb.total}` : 'Соревнуйтесь с городом', val: s.lb?.me ? `#${s.lb.me.rank}` : ''}, {href: 'ranking', chevron: true})}
-      ${btn('pay', 'Я оплатил улыбкой', 'p-cta')}
-    </section>`;
-  }
-  // Кадр 4 — Задания
-  function pQuests() {
-    const mode = filters.quest || 'today', s = state(), bonus = (s.bonusDays || []).includes(today());
-    const chosen = cashbackChosen().map(c => cashbackOptions().find(o => o[0] === c)?.[1]).filter(Boolean);
-    const week = [
-      prow(taskState('weekly'), {action: 'task', id: 'weekly'}),
-      prow({tone: 'orange', icon: 'flash', title: 'Серия 7 дней', sub: `Сейчас ${streak()} ${dayWord(streak())} · бейдж «Молния»`, val: '+250 XP'}, {href: 'streak'})
-    ].join('');
-    return `<section class="p-screen">
-      <h1 class="p-title">Задания</h1><p class="p-sub">Маленькие шаги — большие награды</p>
-      <div class="p-seg">${btn('questmode', 'Сегодня', mode === 'today' ? 'on' : '', 'data-id="today"')}${btn('questmode', 'На неделе', mode === 'week' ? 'on' : '', 'data-id="week"')}</div>
-      ${mode === 'today' ? taskRows(['coffee', 'weekly', 'transport']) + prow({tone: 'lime', icon: 'flash', title: 'Бонус дня', sub: bonus ? 'Получен · заходите завтра' : 'Энергия за ежедневный вход', val: bonus ? `${ic('check', 'p-done')}+10 XP` : '+10 XP'}, {action: 'dailybonus', cls: bonus ? 'done' : ''}) : week}
-      <h3 class="p-h3">Ещё награды</h3>
-      ${prow({tone: 'orange', icon: 'percent', title: '4 категории кэшбэка на месяц', sub: escapeHTML(chosen.join(', ')), val: 'до 10%'}, {action: 'cashback'})}
-      ${prow({tone: 'violet', icon: 'trophy', title: 'Рейтинг Якутска', sub: s.lb?.me ? `Вы на ${s.lb.me.rank}-м месте` : 'Соревнуйтесь с городом'}, {href: 'ranking', chevron: true})}
-    </section>`;
-  }
-  // Кадр 5 — Оплата улыбкой (вкладка «Улыбка») + карта точек, госплатежи, привилегии
-  function pSmilePay() {
-    const lv = levelIndex(), partners = catalog.partners.filter(p => !p.id.startsWith('msk')), gos = window.smileGosList || [];
-    return `<section class="p-screen">
-      <h1 class="p-title">Оплата улыбкой</h1><p class="p-sub">Карта и телефон могут отдохнуть</p>
-      <button class="p-bigface" data-action="pay" aria-label="Оплатить улыбкой">${mascot()}</button>
-      ${btn('pay', 'Я оплатил улыбкой', 'p-btn')}
-      <h3 class="p-h3">Где платить улыбкой</h3>
-      <div id="live-map" class="p-map" aria-label="Карта терминалов с оплатой улыбкой, Якутск"></div>
-      ${partners.filter(p => cashbackRate(p.category) > 1).slice(0, 4).map(p => prow({tone: cashbackRate(p.category) > 1 ? 'green' : 'grey', icon: TASKS[p.category]?.icon || 'pin', title: escapeHTML(p.name), sub: catalog.categories[p.category], val: `${cashbackRate(p.category)}%`}, {action: 'partner', id: p.id})).join('')}
-      <h3 class="p-h3" id="privileges">Ещё улыбкой</h3>
-      ${prow({tone: 'green', icon: 'bank', title: 'Госуслуги и ЖКХ', sub: 'Подтверждать платежи улыбкой'}, {action: 'gosall', chevron: true})}
-      ${prow({tone: 'teal', icon: 'shield', title: 'Привилегии', sub: `Открыто ${PRIVILEGES.filter(p => lv >= p[6]).length} из ${PRIVILEGES.length}`}, {action: 'privall', chevron: true})}
-    </section>`;
-  }
-  function gosList() {
-    return (window.smileGosList || []).map(([id, title, sub, sum]) => prow({tone: 'green', icon: 'bank', title, sub, val: `${fmt(sum)} ₽`}, {action: 'gospay', id})).join('');
-  }
-  function privList() {
-    const lv = levelIndex();
-    return PRIVILEGES.map(([id, icon, tone, title, sub, , need]) => prow({tone: lv >= need ? 'teal' : 'grey', icon: lv >= need ? icon : 'lock', title, sub: lv >= need ? sub : `С уровня «${levels[need]}»`}, {action: 'privilege', id, chevron: true})).join('');
-  }
-  // Кадр 7 — Твоя серия
+  /* ---------- Серия и заморозка ---------- */
   function pStreak() {
-    const st = streak(), t = today(), first = t - ((t + 3) % 7), marks = markedDays();
-    const left = Math.max(0, 7 - st);
-    const names = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'];
-    return `<section class="p-screen">
-      <h1 class="p-title">Твоя серия</h1>
-      <div class="p-streak">
-        <strong>${st} ${dayWord(st)} подряд</strong>
-        <small>${st >= 7 ? 'Бейдж «Молния» получен — дальше «Северное сияние»' : `Через ${left} ${dayWord(left)} появится новый бейдж`}</small>
-        <div class="p-week">${names.map((n, k) => { const d = first + k, on = marks.has(d); return `<span><small>${n}</small><b class="${on ? 'on' : d === t ? 'now' : ''}">${on ? ic('check') : d === t ? 'сег' : new Date(d * 864e5).getUTCDate()}</b></span>`; }).join('')}</div>
-        <small>Лёд защитит серию, если пропустишь день</small>
-      </div>
-      <h3 class="p-h3">Награда за 7 дней</h3>
-      ${pcard(`${badgeArt('Молния', 'p-ast')}<span><strong>«Молния»</strong><small>За неделю улыбок подряд</small></span>`, 'p-reward')}
-      <a class="p-btn" href="#freeze">Заморозить серию</a>
-    </section>`;
+    const st = streak(), best = streak(true), t = today(), first = R.weekStart(t), marks = R.markedDays(state(), t), fz = freezesLeft(), boost = R.streakBonus(st);
+    return page('Серия', `<div class="p-streak"><strong>${st} ${dayWord(st)} подряд</strong><span>${boost ? `Сейчас +${fmtRate(boost)}% к кэшбэку` : 'Прибавка к кэшбэку — с 3 дней'}</span>
+        <div class="p-week">${['П', 'В', 'С', 'Ч', 'П', 'С', 'В'].map((n, k) => { const d = first + k, on = marks.has(d), miss = !on && d < t && d > t - 7 && best > 0; return `<span><small>${n}</small><b class="${on ? 'on' : d === t ? 'now' : miss ? 'miss' : ''}" aria-label="${on ? 'оплата была' : d === t ? 'сегодня' : miss ? 'пропущено' : 'впереди'}">${on ? ic('check') : new Date(d * 864e5).getUTCDate()}</b></span>`; }).join('')}</div></div>
+      ${h3('Что даёт серия')}
+      <div class="p-rewards">${R.STREAK.map(b => `<div class="${best >= b.days ? 'won' : ''}">${badgeArt(b.art)}<span><strong>${b.days} ${dayWord(b.days)} · «${b.badge}»</strong><small>+${fmtRate(b.bonus)}% к кэшбэку · +${b.xp} XP${b.freeze ? ' · заморозка' : ''}</small>${best >= b.days ? '' : bar(Math.round(st * 100 / b.days))}</span><em>${best >= b.days ? ic('check') : `ещё ${b.days - st}`}</em></div>`).join('')}</div>
+      <a class="p-btn p-btn-light" href="#freeze">${ic('shield')}Заморозки: ${fz}</a>`, {back: true});
   }
-  // Кадр 8 — Твои бейджи
-  function pBadges() {
-    const s = state(), best = streak(true), full = fullEvents();
-    const coffee = full.some(e => e.category === 'coffee'), places = new Set(full.map(e => e.placeKey).filter(Boolean)).size;
-    const items = [
-      ['Первооткрыватель', full.length > 0, full.length ? 'Первая оплата в городе' : 'Сделайте первую оплату'],
-      ['Молния', best >= 7, best >= 7 ? 'Серия 7 дней' : `Осталось ${7 - best} ${dayWord(7 - best)}`],
-      ['Кофеман', coffee, 'Оплата в кофейне'],
-      ['Город улыбается', places >= 5, places >= 5 ? '5 разных мест' : `Скоро откроется · ${places} из 5 мест`],
-      ['Искра', best >= 3, best >= 3 ? 'Серия 3 дня' : 'Серия 3 дня'],
-      ['Северное сияние', best >= 14, best >= 14 ? 'Серия 14 дней' : `Серия 14 дней · ${Math.min(best, 14)} из 14`]
-    ];
-    const L = ledger().slice(0, 6);
-    return `<section class="p-screen">
-      <h1 class="p-title">Твои бейджи</h1>
-      <span class="p-tag green">Уровень ${levelIndex() + 1}</span>
-      <h3 class="p-h3">Коллекция достижений</h3>
-      <div class="p-badges">${items.map(([t, on, sub], k) => btn('badgeinfo', `${badgeArt(t)}<strong>${t}</strong><small>${sub}</small>`, 'p-badge' + (on ? ' on' : ''), `data-id="${k}"`)).join('')}</div>
-      <h3 class="p-h3">Последние награды</h3>
-      ${L.length ? L.map(e => prow({tone: 'green', icon: e.icon, title: e.title, sub: e.sub, val: `+${e.xp} XP`})).join('') : '<p class="p-note">Оплатите покупку улыбкой — здесь появится первая награда.</p>'}
-    </section>`;
-  }
-  // Кадр 9 — Профиль
-  function pProfile() {
-    const s = state();
-    return `<section class="p-screen">
-      <h1 class="p-title">Профиль</h1>
-      <div class="p-user"><span class="p-avatar">${escapeHTML((s.nickname || 'И').slice(0, 1))}</span><span><strong>${escapeHTML(s.nickname || 'Иван Иванов')}</strong><small>Уровень ${levelIndex() + 1} · Сбер ID</small></span></div>
-      ${prow({tone: 'blue', icon: 'call', title: escapeHTML(s.phone || '+7 900 000-00-00'), sub: 'Телефон · Сбер ID'}, {action: 'editname'})}
-      ${prow({tone: 'green', icon: 'doc', title: 'История оплат', sub: historySub()}, {href: 'txs', chevron: true})}
-      ${prow({tone: 'yellow', icon: 'level', title: 'Мой уровень'}, {action: 'level', chevron: true})}
-      ${prow({tone: 'blue', icon: 'chart', title: 'Умный бюджет'}, {action: 'budget', chevron: true})}
-      ${prow({tone: 'pink', icon: 'people', title: 'Семья'}, {action: 'family', chevron: true})}
-      ${prow({tone: 'violet', icon: 'question', title: 'Как это работает'}, {action: 'help', chevron: true})}
-      ${prow({tone: 'orange', icon: 'settings', title: 'Настройки'}, {action: 'settings', chevron: true})}
-      ${prow({tone: 'red', icon: 'logout', title: 'Выйти'}, {action: 'logout', cls: 'danger'})}
-    </section>`;
-  }
-  // Кадры 10 и 13 — карточка задания
-  function pTask(key) {
-    const t = taskState(TASK_INFO[key] ? key : 'coffee');
-    return `<section class="p-screen">
-      ${back()}
-      ${tag('ЗАДАНИЕ ДНЯ')}
-      <h1 class="p-title p-title-2">${{coffee: 'Улыбнись<br>в кофейне', weekly: '3 оплаты<br>за неделю', transport: 'Оплата<br>в метро'}[t.key] || t.title}</h1>
-      ${pcard(prow(t) + `<small class="p-card-note">Награда за выполнение: +${t.xp} XP</small>`, 'p-taskcard')}
-      <h3 class="p-h3">Как выполнить?</h3>
-      <p class="p-text">${t.how}</p>
-      <small class="p-hint">XP за задание начислится после проверки оплаты</small>
-      ${t.done ? `<a class="p-btn p-btn-light" href="#home">Задание выполнено · на главную</a>` : btn('paytask', 'К оплате улыбкой', 'p-btn', `data-id="${t.key}"`)}
-    </section>`;
-  }
-  // Кадр 11 — Сохрани свою серию
   function pFreeze() {
     const fz = freezesLeft(), t = today(), s = state();
     const frozen = (s.frozenDays || []).includes(t + 1) || (s.frozenDays || []).includes(t);
-    const reason = frozen ? 'Серия уже под защитой.' : !fz ? 'Заморозки закончились: новая — за серию 7 и 14 дней.' : '';
-    return `<section class="p-screen">
-      ${back()}
-      <div class="p-hero">${art('mascot-ice.svg', '', 'Кубик льда со щитом')}</div>
-      <h1 class="p-title p-center">Сохрани свою серию</h1>
-      <p class="p-text p-center">Есть планы на завтра? Используй лёд, чтобы сохранить прогресс на один день. Доступно: ${fz} ${plural(fz, 'заморозка', 'заморозки', 'заморозок')}.</p>
-      <span class="p-pill-soft">${reason || 'Защита на один день'}</span>
-      ${pbtn('freezeuse', 'Использовать заморозку', reason ? 'disabled' : '')}
-    </section>`;
+    const reason = frozen ? 'Серия уже под защитой' : !fz ? 'Заморозки закончились. Новая — за серию 7 и 14 дней' : '';
+    return page('Заморозка', `<div class="p-hero">${art('mascot-ice.svg', '', 'Кубик льда со щитом')}</div>
+      <h2 class="p-center">Сохрани серию на завтра</h2><p class="p-lead p-center">Один пропущенный день не обнулит прогресс.</p>
+      <p class="p-count">${fz} ${plural(fz, 'заморозка', 'заморозки', 'заморозок')}</p>
+      ${reason ? `<p class="p-note p-center">${reason}</p>` : ''}${pbtn('freezeuse', 'Использовать заморозку', reason ? 'disabled' : '')}`, {back: true});
   }
-  // Кадр 12 — Серия под защитой
   function pFrozen() {
     const fz = freezesLeft();
-    return `<section class="p-screen">
-      <h1 class="p-title">Серия под защитой</h1>
-      <div class="p-hero p-hero-wide">${art('mascot-frozen.webp', '', 'Улыбка в пледе с чаем: серия под защитой')}</div>
-      <h3 class="p-h3">Твой прогресс останется с тобой</h3>
-      <p class="p-text">Заморозка активна на следующий день. Не забудь вернуться и улыбнуться снова.</p>
-      <span class="p-pill-soft">Осталось заморозок: ${fz}</span>
-      <a class="p-btn" href="#home">На главную</a>
-    </section>`;
-  }
-  /* Экран результата оплаты. Две разные вещи — отдельно, чтобы не путать:
-   * 1) оплата прошла (деньги списаны) — всегда зелёная галочка, сумма, место, время;
-   * 2) награда Сбер Улыбки — засчитано в опыт и серию, только в серию или не засчитано и почему. */
-  const RULE_TEXT = {
-    min_amount: 'Покупки дешевле 100 ₽ продлевают серию, но опыт не дают.',
-    split_purchase: 'Две оплаты в одной точке за 10 минут считаются одной покупкой — награду уже дали за первую.',
-    daily_cap: 'Сегодня уже 5 зачётных оплат — это дневной лимит.',
-    velocity: 'Оплаты в разных городах слишком быстро друг за другом — награда на проверке.',
-    family_card: 'Этой картой сегодня уже платил другой член семьи.',
-    refund: 'Покупка возвращена — награда отменена.'
-  };
-  const cashbackOf = e => e.category === 'utilities' ? 0 : Math.round(e.amount * cashbackRate(e.category) / 100);
-  const monthCashback = () => paidEvents().filter(e => !e.refunded && e.day > today() - 30).reduce((t, e) => t + cashbackOf(e), 0);
-  function rewardOf(event, gain, earned) {
-    const st = streak(), counted = event.refunded ? 'none' : (event.counted || 'full');
-    const badge = earned.find(e => e.key.startsWith('streak-')), task = earned.find(e => !e.key.startsWith('streak-'));
-    const why = escapeHTML(RULE_TEXT[event.rule] || event.reason || '');
-    if (counted === 'full' && gain > 0) return {cls: 'ok', icon: 'star', head: `+${gain} XP · серия ${st} ${dayWord(st)}`,
-      text: badge ? `Новый бейдж «${escapeHTML(badge.sub.replace(/^Бейдж «|»$/g, ''))}»` : task ? `Задание «${escapeHTML(task.title)}» выполнено` : 'Опыт начислен'};
-    if (counted === 'full') return {cls: 'ok', icon: 'check', head: `Серия продлена: ${st} ${dayWord(st)}`, text: 'Опыт за эту категорию сегодня уже получен. Новое задание — завтра.'};
-    if (counted === 'streak') return {cls: 'part', icon: 'flash', head: `Серия продлена: ${st} ${dayWord(st)}`, text: `Опыт не начислен. ${why}`};
-    return {cls: 'no', icon: 'shield', head: 'Не засчитано в серию и опыт', text: `${why} Деньги списаны как обычно — это касается только награды.`};
-  }
-  function pSuccess({event, gain, earned = []}, title) {
-    if (state().simpleMode) return pSimpleSuccess(event, title);
-    const r = rewardOf(event, gain, earned);
-    const when = new Intl.DateTimeFormat('ru-RU', {hour: '2-digit', minute: '2-digit'}).format(new Date(event.ts || Date.now()));
-    return `<section class="p-result">
-      <div class="p-result-ok" aria-hidden="true">${ic('check')}</div>
-      <h2 id="sheet-title">${title || 'Оплата прошла'}</h2>
-      <p class="p-result-sum">−${fmt(event.amount)} ₽</p>
-      <p class="p-result-where">${escapeHTML(event.partner || '')} · ${when}</p>
-      ${cashbackOf(event) ? `<span class="p-result-cb">Кэшбэк +${fmt(cashbackOf(event))} ₽ · ${cashbackRate(event.category)}%</span>` : ''}
-      <div class="p-reward ${r.cls}">
-        <i class="p-reward-ic">${ic(r.icon)}</i>
-        <div><small>Награда Сбер Улыбки</small><strong>${r.head}</strong><span>${r.text}</span></div>
-      </div>
-      ${r.cls === 'ok' && gain > 0 ? btn('claim', `Забрать +${gain} XP`, 'p-btn', `data-id="${gain}"`) : btn('close', 'Готово', 'p-btn')}
-    </section>`;
+    return page('Серия под защитой', `<div class="p-hero wide">${art('mascot-frozen.webp', '', 'Улыбка в пледе с чаем: серия под защитой')}</div>
+      <h2 class="p-center">Завтра можно пропустить</h2><p class="p-lead p-center">Серия сохранится. Осталось заморозок: ${fz}.</p><a class="p-btn" href="#home">На главную</a>`, {back: true});
   }
 
-
-  /* ---------- История оплат: каждая оплата сохраняется (на сервере, если он подключён) ---------- */
-  const paidEvents = () => state().events.filter(e => e.ts);
-  function historySub() {
-    const n = paidEvents().length, api = window.smileApi;
-    return `${n} ${plural(n, 'оплата', 'оплаты', 'оплат')} · ${api?.session ? 'на сервере' : 'на устройстве'}`;
+  /* ---------- Бейджи ---------- */
+  function pBadges() {
+    const items = R.badges(state(), today()), won = items.filter(b => b.won).length, L = ledger().slice(0, 5);
+    return page('Бейджи', `${nextCard()}
+      <div class="p-badges">${items.map(b => btn('badgeinfo', `${badgeArt(b.art)}<strong>${b.title}</strong>${b.won ? `<small class="ok">${b.gives}</small>` : bar(Math.round(b.value * 100 / b.target)) + `<small>${b.value} из ${b.target}</small>`}`, 'p-badge' + (b.won ? ' on' : ''), `data-id="${b.id}"`)).join('')}</div>
+      ${h3('Последние награды')}
+      ${L.length ? list(L.map(e => prow({tone: e.tone, icon: e.icon, title: escapeHTML(e.title), sub: escapeHTML(e.sub), val: `+${e.xp} XP`})).join('')) : '<p class="p-note">Первая награда появится после оплаты улыбкой.</p>'}`, {right: `<span class="p-count-top">${won} из ${items.length}</span>`});
   }
-  const verdictOf = e => e.refunded ? ['none', 'Возврат'] : e.counted === 'full' ? ['full', 'Засчитано'] : e.counted === 'streak' ? ['streak', 'Только серия'] : ['none', 'Не засчитано'];
-  function dayTitle(d) {
-    if (d === today()) return 'Сегодня';
-    if (d === today() - 1) return 'Вчера';
-    return new Intl.DateTimeFormat('ru-RU', {day: 'numeric', month: 'long', timeZone: 'UTC'}).format(new Date(d * 864e5));
-  }
-  function pHistory() {
-    const list = paidEvents().slice().sort((a, b) => b.ts - a.ts), api = window.smileApi, simple = state().simpleMode;
-    const month = list.filter(e => !e.refunded && e.day > today() - 30);
-    const waiting = list.filter(e => !e.synced).length;
-    const groups = [];
-    for (const e of list) { const g = groups[groups.length - 1]; if (g && g.day === e.day) g.items.push(e); else groups.push({day: e.day, items: [e]}); }
-    const time = ts => new Intl.DateTimeFormat('ru-RU', {hour: '2-digit', minute: '2-digit'}).format(new Date(ts));
-    return `<section class="p-screen p-history">
-      ${back()}
-      <h1 class="p-title">История оплат</h1>
-      <p class="p-sub">${api?.session ? (waiting ? `Сохраняется на сервере · ждут отправки: ${waiting}` : 'Сохраняется на сервере Сбер Улыбки') : 'Хранится на этом устройстве'}</p>
-      <div class="p-hist-sum"><div><b>${fmt(month.reduce((t, e) => t + e.amount, 0))} ₽</b><small>за 30 дней</small></div><div><b>${month.length}</b><small>${plural(month.length, 'оплата', 'оплаты', 'оплат')} улыбкой</small></div></div>
-      ${groups.length ? groups.map(g => `<h3 class="p-h3">${dayTitle(g.day)}</h3>` + g.items.map(e => {
-        const [cls, text] = verdictOf(e);
-        return prow({tone: cls === 'full' ? 'green' : cls === 'streak' ? 'yellow' : 'grey', icon: TASKS[e.category]?.icon || (e.category === 'utilities' ? 'bank' : 'card'), title: escapeHTML(e.partner),
-          sub: `${time(e.ts)} · <span class="p-verdict ${cls}">${simple && cls === 'full' ? 'Оплачено' : text}</span>`, val: `−${fmt(e.amount)} ₽`}, {action: 'txdetail', id: e.id});
-      }).join('')).join('') : '<p class="p-note">Оплат пока нет. Заплатите улыбкой — покупка появится здесь.</p>'}
-    </section>`;
+  function badgeSheet(id) {
+    const b = R.badges(state(), today()).find(x => x.id === id); if (!b) return '';
+    return `<section class="p-badgesheet">${badgeArt(b.art, b.won ? '' : 'off')}<h2 id="sheet-title">${b.title}</h2><p class="p-lead">${b.how}</p><p class="p-gives">${b.gives}</p>
+      ${b.won ? '<p class="p-ok">Получен</p>' : bar(Math.round(b.value * 100 / b.target)) + `<p class="p-note">${b.value} из ${b.target}</p>`}${b.won ? btn('close', 'Понятно', 'p-btn') : btn('pay', 'Оплатить улыбкой', 'p-btn')}</section>`;
   }
 
-  /* ---------- Простой режим для старшего поколения ----------
-   * Не просто крупный шрифт: другая главная. Одна большая кнопка «Оплатить улыбкой», статус дня словами,
-   * четыре плитки (история, где платить, прочитать вслух, позвонить в банк), без очков опыта и заданий. */
-  function pSimpleHome() {
-    const s = state(), st = streak();
-    const paidToday = s.events.some(e => e.ts && !e.refunded && e.day === today() && e.counted !== 'none' && (e.member || 'me') === 'me');
-    const last = paidEvents().sort((a, b) => b.ts - a.ts)[0];
-    return `<section class="p-screen p-simple">
-      <h1 class="p-simple-hello">${greeting()},<br>${firstName()}!</h1>
-      <div class="p-simple-status ${paidToday ? 'ok' : ''}">
-        <i class="p-simple-status-ic">${ic(paidToday ? 'check' : 'calendar')}</i>
-        <strong>${paidToday ? 'Сегодня вы уже платили улыбкой' : 'Сегодня оплат улыбкой ещё не было'}</strong>
-        <span>${st ? `Вы платите улыбкой ${st} ${dayWord(st)} подряд` : 'Заплатите улыбкой — начнётся серия'}</span>
-      </div>
-      ${btn('pay', `${ic('face')}<span>Оплатить улыбкой</span>`, 'p-simple-pay')}
-      <div class="p-simple-cb"><small>Кэшбэк за 30 дней</small><b>${fmt(monthCashback())} ₽</b><span>Начисляется сам — ничего нажимать не нужно</span></div>
-      <h3 class="p-simple-h">Где платить рядом</h3>
-      ${catalog.partners.filter(p => p.id.startsWith('ykt-') && cashbackRate(p.category) > 1).slice(0, 3)
-        .map(p => prow({tone: 'green', icon: TASKS[p.category]?.icon || 'pin', title: escapeHTML(p.name), sub: catalog.categories[p.category], val: `${cashbackRate(p.category)}%`}, {action: 'partner', id: p.id})).join('')}
-      <a class="p-simple-map" href="#smilepay">${ic('map')}Показать все на карте</a>
-      <div class="p-simple-tiles">
-        <a class="p-simple-tile" href="#txs"><i class="p-ava green">${ic('doc')}</i><span>История оплат</span></a>
-        <button class="p-simple-tile" data-action="speak"><i class="p-ava violet">${ic('headset')}</i><span>Прочитать вслух</span></button>
-      </div>
-      <a class="p-simple-call" href="tel:900"><i class="p-ava blue">${ic('call')}</i><span>Позвонить в банк: <b>900</b></span></a>
-      ${last ? `<p class="p-simple-last">Последняя оплата: ${escapeHTML(last.partner)}, ${fmt(last.amount)} ₽</p>` : ''}
-      ${btn('togglesimple', 'Перейти в обычный режим', 'p-simple-off')}
-    </section>`;
-  }
-  function pSimpleSuccess(event, title) {
-    const st = streak(), counted = event.refunded ? 'none' : (event.counted || 'full');
-    const r = counted === 'none'
-      ? {cls: 'no', icon: 'shield', head: 'В серию не засчитано', text: `${escapeHTML(RULE_TEXT[event.rule] || event.reason || '')} Деньги списаны как обычно.`}
-      : {cls: 'ok', icon: 'check', head: 'Засчитано в серию', text: `Вы платите улыбкой ${st} ${dayWord(st)} подряд.`};
-    return `<section class="p-result p-result-simple">
-      <div class="p-result-ok" aria-hidden="true">${ic('check')}</div>
-      <h2 id="sheet-title">${title || 'Оплата прошла'}</h2>
-      <p class="p-result-sum">−${fmt(event.amount)} ₽</p>
-      <p class="p-result-where">${escapeHTML(event.partner || '')}</p>
-      ${cashbackOf(event) ? `<span class="p-result-cb">Кэшбэк +${fmt(cashbackOf(event))} ₽</span>` : ''}
-      <div class="p-reward ${r.cls}"><i class="p-reward-ic">${ic(r.icon)}</i><div><strong>${r.head}</strong><span>${r.text}</span></div></div>
-      ${btn('close', 'Хорошо', 'p-btn')}
-    </section>`;
-  }
-
-  /* ---------- Рейтинг Якутска: общий для всех аккаунтов, с сервера, обновляется вживую ---------- */
+  /* ---------- Рейтинг Якутска ---------- */
   function pRanking() {
-    const s = state(), lb = s.lb, api = window.smileApi;
-    if (!api?.session || !lb) return `<section class="p-screen">${back()}<h1 class="p-title">Рейтинг Якутска</h1>
-      <p class="p-sub">${api?.online ? (api.session ? 'Загружаем рейтинг…' : 'Войдите по номеру — и вы появитесь в рейтинге города') : 'Рейтинг работает с сервером: запустите npm start'}</p>
-      ${api?.online && !api.session ? btn('serverlogin', 'Войти по номеру', 'p-btn') : ''}</section>`;
-    const me = lb.me, tones = ['yellow', 'blue', 'pink', 'teal', 'orange', 'violet'];
-    return `<section class="p-screen p-rank">
-      ${back()}
-      <h1 class="p-title">Рейтинг Якутска</h1>
-      <p class="p-sub">Улыбки за 7 дней · обновляется вживую</p>
-      ${me ? `<div class="p-rank-me"><small>Ваше место</small><b>${me.rank}</b><span>из ${lb.total} · ${me.smiles} ${plural(me.smiles, 'улыбка', 'улыбки', 'улыбок')} · серия ${me.streak} ${dayWord(me.streak)}</span></div>` : ''}
-      <h3 class="p-h3">Лига улыбок</h3>
-      ${lb.top.map(r => prow({tone: r.me ? 'green' : tones[r.rank % tones.length], icon: r.rank <= 3 ? 'trophy' : 'people', title: `${r.rank}. ${escapeHTML(r.name)}${r.me ? ' · вы' : ''}`,
-        sub: `Серия ${r.streak} ${dayWord(r.streak)}${r.demo ? ' · демо' : ''}`, val: `${r.smiles}`}, {cls: r.me ? 'me' : ''})).join('')}
-      <p class="p-note">Очки — оплаты улыбкой за неделю, прошедшие антифрод на сервере. Покупки дешевле 100 ₽ и дробление чека в рейтинг не идут.</p>
-      ${prow({tone: 'violet', icon: 'shield', title: 'Надёжный гражданин', sub: 'Уровень «Айсберг» или серия 14 дней'}, {action: 'privilege', id: 'citizen', chevron: true})}
-    </section>`;
+    const lb = state().lb, api = window.smileApi, me = lb?.me;
+    if (!api?.session || !lb) return page('Рейтинг Якутска', `<p class="p-lead">${api?.online ? (api.session ? 'Загружаем рейтинг…' : 'Войдите по номеру — и вы появитесь в рейтинге.') : 'Рейтинг появится, когда вернётся связь с сервером.'}</p>${api?.online && !api.session ? btn('serverlogin', 'Войти по номеру', 'p-btn') : ''}`, {back: true});
+    const left = Math.max(0, Math.ceil((lb.endsAt - Date.now()) / 864e5));
+    const under = me ? `<div class="p-rank-me"><b>${me.rank}</b><span><strong>Ваше место</strong><small>${me.smiles} ${plural(me.smiles, 'улыбка', 'улыбки', 'улыбок')} за 7 дней</small></span><em>${me.rank <= 3 ? `Приз: +${lb.prizes[me.rank - 1].xp} XP` : `До топ-3: ${lb.toTop3}`}</em></div>` : '';
+    return page('Рейтинг Якутска', `<div class="p-prizes">${lb.prizes.map((p, i) => `<div class="s${i + 1}"><b>${i + 1}</b><strong>+${p.xp} XP</strong><small>${p.freeze ? 'и заморозка' : 'приз недели'}</small></div>`).join('')}</div>
+      <p class="p-note">До конца недели ${left} ${dayWord(left)}. Считаются оплаты, прошедшие антифрод.</p>
+      <div class="p-table">${lb.top.map(r => `<div class="${r.me ? 'me' : ''}"><b>${r.rank}</b><span><strong>${escapeHTML(r.name)}${r.me ? ' · вы' : ''}</strong><small>серия ${r.streak} ${dayWord(r.streak)}${r.demo ? ' · демо' : ''}</small></span><em>${r.smiles}</em></div>`).join('')}</div>
+      ${pbtn('pay', 'Оплатить улыбкой')}`, {back: true, under, cls: 'p-rank'});
   }
 
-  /* ---------- Понятно с первого захода ---------- */
-  // Чек-лист «Первые шаги» на главной: шаги отмечаются сами, когда человек их делает.
+  /* ---------- История ---------- */
+  const historySub = () => { const n = paidEvents().length; return `${n} ${plural(n, 'оплата', 'оплаты', 'оплат')}`; };
+  const verdictOf = e => e.refunded ? ['none', 'Возврат'] : e.counted === 'full' ? ['full', 'Засчитано'] : e.counted === 'streak' ? ['streak', 'Только серия'] : ['none', 'Без награды'];
+  const dayTitle = d => d === today() ? 'Сегодня' : d === today() - 1 ? 'Вчера' : new Intl.DateTimeFormat('ru-RU', {day: 'numeric', month: 'long', timeZone: 'UTC'}).format(new Date(d * 864e5));
+  function pHistory() {
+    const evs = paidEvents().slice().sort((a, b) => b.ts - a.ts), month = evs.filter(e => !e.refunded && e.day > today() - 30), groups = [];
+    for (const e of evs) { const g = groups[groups.length - 1]; if (g && g.day === e.day) g.items.push(e); else groups.push({day: e.day, items: [e]}); }
+    const time = ts => new Intl.DateTimeFormat('ru-RU', {hour: '2-digit', minute: '2-digit'}).format(new Date(ts));
+    return page('История оплат', `<div class="p-duo"><div class="p-tile"><small>За 30 дней</small><strong>${fmt(month.reduce((t, e) => t + e.amount, 0))} ₽</strong></div><div class="p-tile"><small>Кэшбэк</small><strong>${fmt(R.cashbackTotal(state(), today()))} ₽</strong></div></div>
+      ${groups.length ? groups.map(g => h3(dayTitle(g.day)) + list(g.items.map(e => { const [cls, t] = verdictOf(e); return prow({tone: cls === 'none' ? 'miss' : R.TASKS[e.category]?.tone || 'green', icon: R.TASKS[e.category]?.icon || 'card', title: escapeHTML(e.partner), sub: `${time(e.ts)} · <span class="p-verdict ${cls}">${t}</span>`, val: `${fmt(e.amount)} ₽`}, {action: 'txdetail', id: e.id}); }).join(''))).join('') : '<p class="p-note">Оплат пока нет.</p>'}
+      <p class="p-env">Тестовая среда: деньги не списываются</p>`, {back: true, cls: 'p-history'});
+  }
+  function txSheet(e) {
+    const [cls, t] = verdictOf(e);
+    return `<p class="p-result-sum">${fmt(e.amount)} ₽</p><p class="p-lead"><span class="p-verdict ${cls}">${t}</span> · ${RULE_TEXT[e.refunded ? 'refund' : e.rule] || 'Все правила пройдены.'}</p>
+      <div class="p-parts"><div><span>Кэшбэк</span><b>${e.refunded ? 0 : fmt(e.cashback || 0)} ₽</b></div><div><span>Проверка</span><b>${features.ruleNames[e.rule] || '—'}</b></div><div><span>Платёж</span><b>${e.source === 'bank' ? 'Банк' : 'Тестовый'}</b></div></div>${btn('close', 'Закрыть', 'p-btn')}`;
+  }
+
+  /* ---------- Профиль, настройки, уведомления ---------- */
+  function pProfile() {
+    const s = state();
+    return page('Профиль', `<button class="p-user" data-action="editname"><span class="p-avatar">${escapeHTML((s.nickname || 'С').slice(0, 1))}</span><span><strong>${name()}</strong><small>${escapeHTML(s.phone || '')}</small></span>${ic('chev-right', 'p-chev')}</button>
+      ${list(prow({tone: 'green', icon: 'doc', title: 'История оплат', sub: historySub()}, {href: 'txs', chevron: true}) +
+        prow({tone: 'violet', icon: 'level', title: 'Уровень и привилегии', sub: `${levelName()} · ${fmt(xp())} XP`}, {action: 'level', chevron: true}) +
+        prow({tone: 'blue', icon: 'chart', title: 'Бюджет', sub: 'Траты улыбкой за неделю'}, {action: 'budget', chevron: true}) +
+        prow({tone: 'pink', icon: 'people', title: 'Семья', sub: (s.family || []).length ? `${s.family.length + 1} участн. · общая серия` : 'Общая серия с близкими'}, {action: 'family', chevron: true}))}
+      ${list(prow({tone: 'orange', icon: 'bell', title: 'Уведомления', sub: pushLabel()}, {action: 'notifysettings', chevron: true}) +
+        prow({tone: 'blue', icon: 'settings', title: 'Настройки'}, {action: 'settings', chevron: true}) +
+        prow({tone: 'violet', icon: 'question', title: 'Как это работает'}, {action: 'help', chevron: true}) +
+        prow({tone: 'miss', icon: 'logout', title: 'Выйти'}, {action: 'logout'}))}
+      <p class="p-env">Прототип POLAR X · тестовая среда</p>`);
+  }
+  function settingsSheet() {
+    const s = state(), ages = {'18-29': 'до 30', '30-44': '30–44', '45-59': '45–59', '60+': '60 и старше'};
+    return list(prow({tone: 'orange', icon: 'sun', title: 'Простой режим', sub: s.simpleMode ? 'Включён' : 'Крупно и без лишнего'}, {action: 'togglesimple', chevron: true}) +
+      prow({tone: 'blue', icon: 'people', title: 'Возраст', sub: s.ageGroup ? ages[s.ageGroup] : 'Для простого режима'}, {action: 'agegroup', chevron: true}) +
+      prow({tone: 'green', icon: 'piggy', title: 'Куда направлять бонусы', sub: {savings: 'Накопительный счёт', charity: 'Благотворительный фонд'}[s.bonusTarget] || 'Счёт Сбер Улыбки'}, {action: 'bonustarget', chevron: true}) +
+      prow({tone: 'violet', icon: 'face', title: 'Биометрия', sub: s.bioMethod === 'test' ? 'Тестовая — пройдите настоящую' : 'Пройти заново'}, {action: 'registration', chevron: true}) +
+      prow({tone: 'blue', icon: 'shield', title: 'Аккаунт и данные', sub: window.smileApi?.session ? 'Хранятся на сервере' : 'Войти по номеру'}, {action: 'account', chevron: true}) +
+      prow({tone: 'green', icon: 'lock', title: 'Данные и камера', sub: 'Что хранится и где'}, {action: 'privacy', chevron: true}) +
+      prow({tone: 'green', icon: 'bank', title: 'СберБанк Онлайн', sub: 'Вернуться в банк'}, {action: 'gobank', chevron: true}));
+  }
+  const PUSH = {on: 'Системные push включены', off: 'Системные push выключены', denied: 'Запрещены в настройках телефона или браузера', unsupported: 'Это устройство не поддерживает push', install: 'Добавьте приложение на экран «Домой»', local: 'Только напоминания на этом устройстве'};
+  const pushLabel = () => PUSH[window.smileApi?.pushStatus?.() || 'off'];
+  function notifySheet() {
+    const s = state(), st = window.smileApi?.pushStatus?.() || 'off', p = s.notifyPrefs || {};
+    const toggle = (id, title, sub, on) => `<button class="p-toggle" role="switch" aria-checked="${on}" data-action="notifytoggle" data-id="${id}"><span><strong>${title}</strong><small>${sub}</small></span><i></i></button>`;
+    return `<div class="p-pushstate ${st}">${ic('bell')}<span><strong>${PUSH[st]}</strong><small>${{on: 'Приходят, даже когда приложение закрыто.', off: 'Без них узнаете о наградах только внутри приложения.', denied: 'Разрешите уведомления для Сбер Улыбки и вернитесь сюда.', unsupported: 'Сообщения будут приходить внутри приложения.', install: 'В Safari: «Поделиться» → «На экран Домой», затем включите здесь.', local: 'Для push с сервера нужна сборка с ключом Apple.'}[st]}</small></span></div>
+      ${st === 'off' ? btn('pushon', 'Включить push', 'p-btn') : st === 'on' ? btn('pushoff', 'Выключить push', 'p-btn p-btn-light') : ''}
+      <div class="p-list">${toggle('payments', 'Оплаты и награды', 'Кэшбэк, опыт, задания', p.payments !== false)}${toggle('streak', 'Серия', 'Напомним вечером, если она сгорит', p.streak !== false)}${toggle('rating', 'Рейтинг', 'Обгоны и призы недели', p.rating !== false)}${toggle('news', 'Новости', 'Акции партнёров', p.news !== false)}${toggle('geo', 'Рядом', 'Музеи и партнёры поблизости, нужна геопозиция', !!s.geoNotify)}</div>`;
+  }
+  const NOTE_ICON = {payment: ['card', 'green'], grant: ['gift', 'violet'], streak_risk: ['flash', 'orange'], rank_up: ['trophy', 'violet'], rank_down: ['trophy', 'orange'], prize: ['trophy', 'violet'], geo_museum: ['pin', 'blue'], geo_partner: ['pin', 'green'], system: ['bell', 'blue']};
+  const noteIcon = kind => NOTE_ICON[kind] || NOTE_ICON.system;
+  function inboxSheet(items) {
+    const when = t => new Intl.DateTimeFormat('ru-RU', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}).format(new Date(t));
+    return items.length ? `<div class="p-inbox">${items.map(n => { const [i, tone] = noteIcon(n.kind); return `<a href="${escapeHTML(/^#[a-z]+$/.test(n.url || '') ? n.url : '#home')}" class="${n.readAt ? '' : 'new'}"><i class="p-ava ${tone}">${ic(i)}</i><span><strong>${escapeHTML(n.title)}</strong><small>${escapeHTML(n.body)}</small><em>${when(n.createdAt)}</em></span></a>`; }).join('')}</div>` : '<p class="p-lead">Пока пусто. Здесь появятся награды и напоминания.</p>';
+  }
+
+  /* ---------- Простой режим для старшего поколения ---------- */
+  function pSimpleHome() {
+    const s = state(), st = streak(), paid = R.markedDays(s, today()).has(today()), last = paidEvents().sort((a, b) => b.ts - a.ts)[0];
+    return page(`${greeting()}${firstName() ? `, ${firstName()}` : ''}`, `<div class="s-status ${paid ? 'ok' : ''}"><strong>${paid ? 'Сегодня вы уже платили улыбкой' : 'Сегодня оплат улыбкой ещё не было'}</strong><span>${st ? `${st} ${dayWord(st)} подряд` : 'Заплатите улыбкой — начнётся серия'}</span></div>
+      ${btn('pay', `${ic('face')}Оплатить улыбкой`, 's-pay')}
+      <div class="s-cash"><small>Кэшбэк за 30 дней</small><b>${fmt(R.cashbackTotal(s, today()))} ₽</b><span>Начисляется сам</span></div>
+      ${list(partners().sort((a, b) => partnerRate(b) - partnerRate(a)).slice(0, 3).map(partnerRow).join(''))}
+      <a class="p-btn p-btn-light" href="#smilepay">${ic('map')}Где платить</a>
+      <a class="p-btn p-btn-light" href="#txs">${ic('doc')}История оплат</a>
+      ${btn('speak', `${ic('headset')}Прочитать вслух`, 'p-btn p-btn-light')}
+      <a class="p-btn p-btn-light" href="tel:900">${ic('call')}Позвонить в банк: 900</a>
+      ${last ? `<p class="s-last">Последняя оплата: ${escapeHTML(last.partner)}, ${fmt(last.amount)} ₽</p>` : ''}
+      ${btn('togglesimple', 'Обычный режим', 'p-link')}`, {cls: 'p-simple'});
+  }
+
+  /* ---------- Первые шаги ---------- */
   function starterSteps() {
-    const s = state(), seen = s.seen || {}, paid = s.events.some(e => e.ts && (e.member || 'me') === 'me');
-    return [['Пройти биометрию', true, ''], ['Посмотреть, где платить улыбкой', !!seen.smilepay, 'href:smilepay'],
-      ['Оплатить улыбкой на кассе', paid, 'action:pay'], ['Узнать свой уровень и опыт', !!seen.level, 'action:level'],
-      ['Найти себя в рейтинге Якутска', !!seen.ranking, 'href:ranking']];
+    const s = state(), seen = s.seen || {}, push = window.smileApi?.pushStatus?.();
+    return [['Посмотреть, где платить', !!seen.map || !!seen.smilepay, 'href:map'], ['Первая оплата улыбкой', paidEvents().length > 0, 'action:pay'],
+      ...(push === 'unsupported' ? [] : [['Включить уведомления', push !== 'off', 'action:notifysettings']]), ['Найти себя в рейтинге', !!seen.ranking, 'href:ranking']];
   }
   function pStarter() {
     const s = state(); if (s.starterHidden || s.simpleMode) return '';
     const steps = starterSteps(), done = steps.filter(x => x[1]).length;
     if (done === steps.length) return '';
-    return `<button class="p-start-mini" data-action="starter"><span><strong>Первые шаги</strong><small>${done} из ${steps.length}</small></span><i class="p-start-bar"><em style="width:${Math.round(done * 100 / steps.length)}%"></em></i>${ic('chev-right', 'p-chev')}</button>`;
+    const next = steps.find(x => !x[1]);
+    return `<button class="p-start" data-action="starter"><span><small>Первые шаги · ${done} из ${steps.length}</small><strong>${next[0]}</strong>${bar(Math.round(done * 100 / steps.length))}</span>${ic('chev-right', 'p-chev')}</button>`;
   }
   function starterList() {
-    const steps = starterSteps(), done = steps.filter(x => x[1]).length;
-    return `<div class="p-start"><i class="p-start-bar"><em style="width:${Math.round(done * 100 / steps.length)}%"></em></i>
-      ${steps.map(([t, ok, target]) => {
-        const inner = `<i class="p-start-check${ok ? ' on' : ''}">${ok ? ic('check') : ''}</i><span>${t}</span>${ok ? '' : ic('chev-right', 'p-chev')}`;
-        if (ok || !target) return `<div class="p-start-row done">${inner}</div>`;
-        const [k, v] = target.split(':');
-        return k === 'href' ? `<a class="p-start-row" href="#${v}">${inner}</a>` : `<button class="p-start-row" data-action="${v}">${inner}</button>`;
-      }).join('')}
-      ${btn('help', 'Как это работает', 'p-start-link')}${btn('starterhide', 'Скрыть с главной', 'p-start-link muted')}
-    </div>`;
-  }
-  // Тур «Как это работает»: три карточки при первом входе, потом — из профиля и «Первых шагов».
-  const TOUR = [
-    {icon: 'face', tone: 'green', title: 'Платите улыбкой', text: 'На кассе выберите оплату улыбкой и посмотрите в камеру терминала. Карта и телефон не нужны.', note: 'Где принимают — вкладка «Улыбка», там карта точек.'},
-    {icon: 'flash', tone: 'yellow', title: 'Копите опыт и серию', text: 'Каждая оплата — это опыт (XP) и ещё один день серии. Задания дня дают больше опыта, бейджи — за 3, 7, 14 и 30 дней подряд.', note: 'Пропустили день — заморозка сохранит серию.'},
-    {icon: 'trophy', tone: 'violet', title: 'Получайте пользу', text: 'Кэшбэк улыбкой до 10% вместо 1% картой, рейтинг Якутска и привилегии: рассрочка 0%, быстрая поддержка, госбонусы.', note: 'Антифрод следит, чтобы награды были честными.'}
-  ];
-  function tour(i = 0) {
-    const t = TOUR[i] || TOUR[0], last = i >= TOUR.length - 1;
-    return `<section class="p-tour">
-      <div class="p-tour-art"><i class="p-ava ${t.tone}">${ic(t.icon)}</i></div>
-      <small class="p-tour-step">Шаг ${i + 1} из ${TOUR.length}</small>
-      <h2 id="sheet-title">${t.title}</h2>
-      <p>${t.text}</p><p class="p-tour-note">${t.note}</p>
-      <div class="p-tour-dots">${TOUR.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('')}</div>
-      ${last ? btn('tourdone', 'Начать', 'p-btn') : btn('tournext', 'Далее', 'p-btn', `data-id="${i + 1}"`)}
-      ${last ? '' : btn('tourdone', 'Пропустить', 'p-link')}
-    </section>`;
+    return `<div class="p-steps">${starterSteps().map(([t, ok, target]) => {
+      const inner = `<i class="${ok ? 'on' : ''}">${ok ? ic('check') : ''}</i><span>${t}</span>${ok ? '' : ic('chev-right', 'p-chev')}`, [k, v] = target.split(':');
+      return ok ? `<div class="done">${inner}</div>` : k === 'href' ? `<a href="#${v}">${inner}</a>` : `<button data-action="${v}">${inner}</button>`;
+    }).join('')}</div>${btn('starterhide', 'Скрыть с главной', 'p-link')}`;
   }
 
-  /* ---------- Карта (центральная вкладка): 3D-карта Якутска со всеми точками, как в Blink ---------- */
-  const MAP_KIND = {coffee: ['coffee', '#5FD8D0'], groceries: ['bag', '#FFCB52'], pharmacy: ['health', '#F4A9DD'], food: ['food', '#FF9B62'],
-    transport: ['bus', '#B9A2F4'], fuel: ['gas', '#8ED3FF'], education: ['book', '#D9F75B'], gos: ['doc', '#00E55B'], office: ['bank', '#21A038'], museum: ['star', '#C9B6FF']};
+  /* ---------- Карта ---------- */
+  const MAP_KIND = {coffee: ['coffee', '#FFD9A8'], groceries: ['bag', '#BFE8C8'], pharmacy: ['health', '#F8C9E0'], food: ['food', '#FFC9A3'], transport: ['bus', '#BFDDF8'], fuel: ['gas', '#C9D7F5'], education: ['book', '#E4D9FA'], gos: ['doc', '#CDEBD3'], office: ['bank', '#8FD6A0'], museum: ['star', '#DCCFF8']};
   const MAP_KIND_NAME = {gos: 'Госуслуги и ЖКХ', office: 'Сбер', museum: 'Музей'};
-  const MAP_FILTERS = [['all', 'Все точки'], ['smile', 'Терминалы улыбки'], ['coffee', 'Кофейни'], ['groceries', 'Продукты'], ['pharmacy', 'Аптеки'], ['food', 'Кафе'], ['fuel', 'АЗС'], ['gos', 'Госуслуги и ЖКХ'], ['museum', 'Музеи']];
-  function mapPoints() {
-    const bonus = catalog.smileBonus || 0;
-    const pay = catalog.partners.filter(p => p.id.startsWith('ykt-')).map(p => { const rate = cashbackRate(p.category); return {...p, kind: p.category, pay: true, rate, total: rate + (p.smile ? bonus : 0)}; });
-    return [...pay, ...(catalog.places || []).map(p => ({...p, pay: false}))];
-  }
+  const MAP_FILTERS = [['all', 'Все'], ['smile', 'Терминалы улыбки'], ['coffee', 'Кофе'], ['groceries', 'Продукты'], ['pharmacy', 'Аптеки'], ['food', 'Кафе'], ['fuel', 'АЗС'], ['gos', 'ЖКХ'], ['museum', 'Музеи']];
+  const mapPoints = () => [...partners().map(p => ({...p, kind: p.category, pay: true, total: partnerRate(p)})), ...(catalog.places || []).map(p => ({...p, pay: false}))];
   const mapFiltered = f => mapPoints().filter(p => f === 'all' || (f === 'smile' ? p.smile : p.kind === f));
   function mapMarker(p, count) {
-    const [icon, color] = MAP_KIND[p.kind] || ['pin', '#ffffff'];
-    const badge = p.pay ? `+${p.total}%` : {gos: 'ЖКХ', office: 'Сбер', museum: 'музей'}[p.kind] || '';
-    return `<span class="mk-b" style="--mk:${color}">${ic(icon)}</span>${badge ? `<b class="mk-badge">${badge}</b>` : ''}${p.smile ? `<i class="mk-smile">${ic('face')}</i>` : ''}${count ? `<i class="mk-count">${count}</i>` : ''}`;
+    const [icon, color] = MAP_KIND[p.kind] || ['pin', '#fff'], label = p.pay ? `${fmtRate(p.total)}%` : MAP_KIND_NAME[p.kind] === 'Музей' ? 'Музей' : p.kind === 'gos' ? 'ЖКХ' : 'Сбер';
+    return `<span class="mk-b" style="--mk:${color}">${ic(icon)}</span><b class="mk-badge">${label}</b>${p.smile ? `<i class="mk-smile">${ic('face')}</i>` : ''}${count ? `<i class="mk-count" title="Сегодня платили улыбкой">${count}</i>` : ''}`;
   }
   function pMap() {
-    const s = state(), f = filters.map || 'all', fl = MAP_FILTERS.find(x => x[0] === f) || MAP_FILTERS[0];
-    const smileCount = mapPoints().filter(p => p.smile).length;
-    return `<section class="p-mapx">
-      <div id="big-map" class="mx-map" aria-label="Карта Якутска: где платить улыбкой"></div>
-      <div class="mx-head">
-        <h1>Центральный<br>округ</h1>
-        <div class="mx-chips"><span class="mx-chip" id="map-temp">${ic('sun')} ${s.weatherC ?? '−30'} °C</span>
-          ${f === 'all' ? `<span class="mx-chip">${ic('face')} ${smileCount} терминалов улыбки · +${catalog.smileBonus}%</span>` : `<span class="mx-chip on">${fl[1]}</span>`}</div>
-      </div>
-      <div class="mx-btns">
-        ${btn('maplayer', ic('map'), 'mx-btn', 'aria-label="Спутник или улицы"')}
-        ${btn('mapfilter', ic('filter'), 'mx-btn', `aria-label="Фильтр: ${fl[1]}"`)}
-        ${btn('maplist', ic('tasks'), 'mx-btn', 'aria-label="Точки списком"')}
-        ${btn('privall', ic('shield'), 'mx-btn', 'aria-label="Привилегии"')}
-      </div>
-      ${btn('maplocate', ic('pin'), 'mx-btn mx-locate', 'aria-label="Где я"')}
-      ${btn('pay', `${ic('face')}<span>Оплатить улыбкой</span>`, 'mx-pay')}
-    </section>`;
+    const f = filters.map;
+    return `<section class="p-mapx"><div id="big-map" class="mx-map" aria-label="Карта Якутска: где платить улыбкой"></div>
+      <div class="mx-head"><header><h1>Где платить улыбкой</h1><span id="map-temp">${state().weatherC !== undefined ? `${state().weatherC} °C` : ''}</span></header><div class="mx-filters" role="group" aria-label="Что показать">${MAP_FILTERS.map(([id, t]) => btn('mapfilter', t, id === f ? 'on' : '', `data-id="${id}" aria-pressed="${id === f}"`)).join('')}</div></div>
+      <div class="mx-btns">${btn('maplayer', ic('map') + '<span>Вид</span>', 'mx-btn', 'aria-label="Спутник или улицы"')}${btn('maplist', ic('doc') + '<span>Список</span>', 'mx-btn')}${btn('maplocate', ic('pin') + '<span>Я</span>', 'mx-btn', 'aria-label="Где я"')}</div>
+      ${btn('pay', `${ic('face')}Оплатить улыбкой`, 'p-btn mx-pay')}</section>`;
   }
-  function mapListSheet(f) {
-    return mapFiltered(f).sort((a, b) => Number(b.pay) - Number(a.pay) || (b.total || 0) - (a.total || 0)).map(p => {
-      const [icon] = MAP_KIND[p.kind] || ['pin'];
-      return prow({tone: p.smile ? 'green' : p.pay ? 'teal' : 'violet', icon, title: escapeHTML(p.name),
-        sub: p.pay ? `${catalog.categories[p.category]}${p.smile ? ' · терминал улыбки' : ''}` : MAP_KIND_NAME[p.kind], val: p.pay ? `${p.total}%` : ''}, {action: 'mappoint', id: p.id, chevron: !p.pay});
-    }).join('');
-  }
+  const mapListSheet = f => list(mapFiltered(f).sort((a, b) => Number(b.pay) - Number(a.pay) || (b.total || 0) - (a.total || 0)).map(p => prow({tone: p.pay ? R.TASKS[p.kind]?.tone || 'violet' : 'blue', icon: (MAP_KIND[p.kind] || ['pin'])[0], title: escapeHTML(p.name), sub: p.pay ? `${catalog.categories[p.category]}${p.smile ? ' · терминал улыбки' : ''}` : MAP_KIND_NAME[p.kind], val: p.pay ? `${fmtRate(p.total)}%` : ''}, {action: 'mappoint', id: p.id})).join(''));
   function mapPointSheet(id, count) {
     const p = mapPoints().find(x => x.id === id); if (!p) return '';
-    const [icon, color] = MAP_KIND[p.kind] || ['pin', '#ffffff'];
+    const [icon, color] = MAP_KIND[p.kind] || ['pin', '#fff'];
     const head = `<div class="mx-card-head"><span class="mk-b" style="--mk:${color}">${ic(icon)}</span><div><h2 id="sheet-title">${escapeHTML(p.name)}</h2><small>${p.pay ? catalog.categories[p.category] : MAP_KIND_NAME[p.kind]}</small></div></div>`;
-    if (!p.pay) return head + `<p class="mx-note">${escapeHTML(p.note || 'Билет можно оплатить улыбкой — визит засчитается в серию.')}</p>` +
-      (p.kind === 'gos' ? btn('gosall', 'Оплатить улыбкой', 'p-btn') : p.kind === 'office' ? btn('privall', 'Привилегии Smile Pay', 'p-btn') : btn('close', 'Понятно', 'p-btn'));
-    return head + `<div class="mx-rates"><div class="on"><b>${p.total}%</b><small>улыбкой</small></div><div><b>1%</b><small>картой</small></div></div>
-      ${p.smile ? `<p class="mx-smile">${ic('face')} Терминал улыбки: +${catalog.smileBonus}% кэшбэка сверху</p>` : `<p class="mx-note">В терминалах улыбки кэшбэк выше на ${catalog.smileBonus}%.</p>`}
-      ${count ? `<p class="mx-note">Сегодня здесь улыбнулись ${count} ${plural(count, 'раз', 'раза', 'раз')}</p>` : ''}
-      ${btn('paystore', 'Оплатить улыбкой здесь', 'p-btn', `data-id="${p.id}"`)}`;
+    if (!p.pay) return head + `<p class="p-lead">${escapeHTML(p.note || 'Билет можно оплатить улыбкой.')}</p>` + (p.kind === 'gos' ? btn('gosall', 'Оплатить улыбкой', 'p-btn') : p.kind === 'office' ? btn('privall', 'Привилегии', 'p-btn') : btn('close', 'Понятно', 'p-btn'));
+    return head + `<div class="mx-rates"><div class="on"><b>${fmtRate(p.total)}%</b><small>улыбкой</small></div><div><b>${R.CARD_RATE}%</b><small>картой</small></div></div>
+      <div class="p-parts">${partnerParts(p).map(([t, v]) => `<div><span>${t}</span><b>+${fmtRate(v)}%</b></div>`).join('')}</div>
+      ${count ? `<p class="p-note">Сегодня здесь улыбнулись ${count} ${plural(count, 'раз', 'раза', 'раз')}</p>` : ''}${btn('paystore', 'Оплатить здесь', 'p-btn', `data-id="${p.id}"`)}`;
+  }
+  function partnerSheet(p) {
+    const t = R.TASKS[p.category];
+    return `<p class="p-lead">${catalog.categories[p.category] || ''} · Якутск</p><div class="p-parts">${partnerParts(p).map(([x, v]) => `<div><span>${x}</span><b>+${fmtRate(v)}%</b></div>`).join('')}<div class="sum"><span>Улыбкой</span><b>${fmtRate(partnerRate(p))}%</b></div><div class="crd"><span>Картой</span><b>${R.CARD_RATE}%</b></div></div>${t && !R.taskDone(state(), today(), p.category) ? `<p class="p-note">Задание «${t.title}»: +${t.xp} XP</p>` : ''}${btn('paystore', 'Оплатить здесь', 'p-btn', `data-id="${p.id}"`)}`;
   }
 
   function tabbar(page) {
     const tabs = state().simpleMode ? [['home', 'Главная', 'home'], ['txs', 'История', 'doc'], ['profile', 'Ещё', 'more']]
       : [['home', 'Главная', 'home'], ['quests', 'Задания', 'tasks'], ['map', 'Карта', 'pin'], ['collection', 'Бейджи', 'badge'], ['profile', 'Ещё', 'more']];
-    const current = {smilepay: 'map', ranking: 'quests', streak: 'home', freeze: 'home', frozen: 'home', task: 'quests', txs: state().simpleMode ? 'txs' : 'profile'}[page] || page;
+    const current = {smilepay: 'map', ranking: 'home', streak: 'home', freeze: 'home', frozen: 'home', task: 'quests', txs: state().simpleMode ? 'txs' : 'profile'}[page] || page;
     return `<nav class="fx-tabbar" aria-label="Разделы Сбер Улыбки">${tabs.map(([id, label, icon]) => `<a href="#${id}"${current === id ? ' class="active" aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></a>`).join('')}</nav>`;
   }
-
   function view(page, extra) {
     const pages = {welcome: pWelcome, phone: () => pPhone(extra || ''), home: state().simpleMode ? pSimpleHome : pHome, txs: pHistory, map: pMap, quests: pQuests, smilepay: pSmilePay, collection: pBadges,
       profile: pProfile, ranking: pRanking, streak: pStreak, freeze: pFreeze, frozen: pFrozen, task: () => pTask(extra)};
     return (pages[page] || pHome)();
   }
-  const BADGE_INFO = ['Первая оплата улыбкой в городе.', 'Серия из 7 дней с оплатой улыбкой. +250 XP.', 'Оплата улыбкой в кофейне-партнёре.', 'Оплаты улыбкой в 5 разных местах города.', 'Серия из 3 дней подряд. +100 XP.', 'Серия из 14 дней подряд. +500 XP и новый лёд.'];
-  return {view, tabbar, tour, mapFiltered, mapMarker, mapListSheet, mapPointSheet, MAP_FILTERS, starterList, gosList, privList, phoneText, success: pSuccess, privilege, cashbackSheet, cashbackChosen, settingsSheet, levelSheet, asterisk, ic, row,
-    sticker, awards, filters, balance: xp, xp, name, days, streak, levelName, fmt, freezesLeft, ledger, TASKS, TASK_INFO, BADGE_INFO, cashbackRate};
+  return {view, tabbar, tour, setOnboarding: i => { onbStep = i; }, mapFiltered, mapMarker, mapListSheet, mapPointSheet, partnerSheet, partnerRate, MAP_FILTERS, starterList, gosList, privList, phoneText, success, payWait, privilege, cashbackSheet, cashbackChosen,
+    settingsSheet, notifySheet, inboxSheet, noteIcon, levelSheet, benefitSheet, badgeSheet, txSheet, ic, row, filters, xp, name, streak, levelName, fmt, freezesLeft, ledger};
 };

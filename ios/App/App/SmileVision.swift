@@ -7,6 +7,17 @@ final class SmileBridgeController: CAPBridgeViewController {
         super.capacitorDidLoad()
         webView?.configuration.userContentController.addScriptMessageHandler(
             SmileVision(), contentWorld: .page, name: "smileFace")
+        addServerAddress()
+    }
+
+    // Адрес сервера задаётся вне приложения: Настройки iPhone → Сбер Улыбка. Страница получает его до загрузки.
+    private func addServerAddress() {
+        let base = (UserDefaults.standard.string(forKey: "apiBase") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: base), let scheme = url.scheme, ["http", "https"].contains(scheme), url.host != nil,
+              let data = try? JSONSerialization.data(withJSONObject: ["apiBase": base]),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView?.configuration.userContentController.addUserScript(
+            WKUserScript(source: "window.SMILE_CONFIG = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 }
 

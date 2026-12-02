@@ -41,7 +41,7 @@ window.smileFeatures = (function features() {
     if (split)
       return { counted: 'none', rule: 'split_purchase', reason: `Две оплаты в одной точке за ${rules.splitWindowMin} минут считаются одной покупкой.` };
 
-    const last = payments.filter(e => e.ts <= event.ts && e.lat != null).sort((a, b) => b.ts - a.ts)[0];
+    const last = payments.filter(e => e.ts <= event.ts && e.lat != null && e.rule !== 'velocity').sort((a, b) => b.ts - a.ts)[0];
     if (last && event.lat != null) {
       const hours = Math.max((event.ts - last.ts) / 3600000, 1 / 60);
       const speed = distanceKm(last, event) / hours;

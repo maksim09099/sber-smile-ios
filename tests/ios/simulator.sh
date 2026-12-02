@@ -8,6 +8,7 @@ udid=''
 cleanup(){ if [ -n "$udid" ]; then xcrun simctl delete "$udid" || true; fi; rm -rf "$scratch"; }
 trap cleanup EXIT
 cp -R ios "$scratch/ios"
+ln -s "$PWD/node_modules" "$scratch/node_modules"  # плагины Capacitor подключены по относительному пути
 app="$scratch/ios/App/App"
 cp tests/ios/wk-smoke.js "$app/public/"
 curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-assets/portrait.jpg -o "$app/public/fixture.jpg"

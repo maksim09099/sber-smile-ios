@@ -54,7 +54,7 @@
     return { faces: faces.length, centered, smile, ratio, face };
   }
 
-  function mountFaceLogin(root, { onSuccess, onRegister, allowSkip = false } = {}) {
+  function mountFaceLogin(root, { onSuccess, onRegister, texts = {} } = {}) {
     const engine = window.polarPose;
     root.innerHTML = `
       <div class="bx bx-login">
@@ -93,7 +93,7 @@
     function fail(title, detail) {
       request++; stopCapture(); stage.dataset.phase = 'error'; status.textContent = 'Камера остановлена';
       dots(-1); message(title, detail, '!'); note.textContent = '';
-      actions.innerHTML = button('retry', 'Попробовать снова', 'primary') + button('code', 'Отмена') + (allowSkip ? button('skip', 'Без камеры (режим эксперта)', 'textbtn') : '');
+      actions.innerHTML = button('retry', 'Попробовать снова', 'primary') + button('code', 'Отмена');
     }
     function drawGuide(face) {
       if (!face || !face[1]) { trace.style.visibility = 'hidden'; return; }
@@ -103,12 +103,12 @@
       trace.querySelector('g').innerHTML = [1, 33, 263, 61, 291].map(i => face[i]).filter(Boolean).map(p => `<circle cx="${(p.x * w).toFixed(1)}" cy="${(p.y * h).toFixed(1)}" r="2.7"/>`).join('');
       trace.style.visibility = 'visible';
     }
-    function succeed(viaSkip) {
+    function succeed() {
       request++; stopCapture(); stage.dataset.phase = 'done'; dots(2);
-      status.textContent = viaSkip ? 'Пропущено' : 'Готово';
-      message(viaSkip ? 'Вход без камеры' : 'Улыбка распознана', viaSkip ? 'Режим эксперта: только для демонстрации.' : 'Входим в Сбер Улыбку…', '✓');
+      status.textContent = 'Готово';
+      message('Улыбка распознана', texts.done || 'Входим в Сбер Улыбку…', '✓');
       actions.innerHTML = ''; note.textContent = '';
-      setTimeout(() => { if (active) onSuccess?.({ skipped: !!viaSkip }); }, viaSkip ? 400 : 900);
+      setTimeout(() => { if (active) onSuccess?.(); }, 900);
     }
     async function loop(id) {
       if (!active || id !== request || !model) return;
@@ -120,7 +120,7 @@
           if (!active || id !== request) return;
           drawGuide(frame.face);
           const before = gate.phase, phase = gate.update(frame, now);
-          if (phase === 'done') { succeed(false); return; }
+          if (phase === 'done') { succeed(); return; }
           if (phase === 'smile' && before !== 'smile') {
             startedSmile = now; stage.dataset.phase = 'scan'; dots(1);
             message('Улыбнитесь', 'Можно просто улыбнуться, как на кассе.', '☺');
@@ -142,7 +142,7 @@
       const id = ++request;
       stopCapture(); gate = smileGate(); lastFrame = -1;
       stage.dataset.phase = 'starting'; status.textContent = 'Подключение'; dots(0); note.textContent = '';
-      message('Разрешите доступ к камере', 'Войдём по улыбке. Кадры остаются на устройстве.');
+      message('Разрешите доступ к камере', texts.start || 'Войдём по улыбке. Кадры остаются на устройстве.');
       baseActions();
       if (!navigator.mediaDevices?.getUserMedia) { fail('Камера недоступна', 'Откройте ссылку в Chrome, Edge или Safari.'); return; }
       try {
@@ -177,7 +177,6 @@
       const act = b.dataset.login;
       if (act === 'code') root.closest('dialog')?.close();
       else if (act === 'retry') start();
-      else if (act === 'skip') succeed(true);
       else if (act === 'register') { request++; stopCapture(); onRegister?.(); }
     }
     root.addEventListener('click', click);

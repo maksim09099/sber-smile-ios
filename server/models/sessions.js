@@ -15,5 +15,5 @@ module.exports = q => ({
   active: (userId, now) => q('SELECT * FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC').all(userId, now),
   removeForUser: userId => q('DELETE FROM sessions WHERE user_id = ?').run(userId),
   activeCount: now => q('SELECT COUNT(*) AS n FROM sessions WHERE revoked_at IS NULL AND expires_at > ?').get(now).n,
-  adminList: () => q('SELECT s.id, s.device_id, s.ip, s.user_agent, s.created_at, s.last_seen_at, s.revoked_at, u.phone FROM sessions s JOIN users u ON u.id = s.user_id ORDER BY s.last_seen_at DESC LIMIT 50').all()
+  adminList: () => q('SELECT s.id, s.device_id, s.ip, s.user_agent, s.created_at, s.last_seen_at, s.revoked_at, u.phone, u.name FROM sessions s JOIN users u ON u.id = s.user_id ORDER BY s.last_seen_at DESC LIMIT 50').all()
 });

@@ -1,18 +1,10 @@
 /* Оболочка СберБанк Онлайн (светлая тема) и встраивание Сбер Улыбки.
  * Smile Pay — мини-приложение внутри банка: открывается кнопкой под QR и «щитом»
  * и выглядит строго по макетам Figma команды (Сбер Улыбка). */
-window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, sticker, escapeHTML, fmt, features, catalog, streak, levelName, xp = () => 0 }) {
+window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, escapeHTML, fmt }) {
   const state = getState;
-  const members = () => [{ id: 'me', name: 'Ты' }, ...(state().family || [])];
-  const verdictLabel = { full: 'Зачтено', streak: 'Только стрик', none: 'Не засчитано' };
-  const firstName = () => state().nickname || 'Алина';
-  const dayWord = n => n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней';
-
-  function offerCard(offer, source) {
-    if (!offer) return '';
-    const kind = offer.kind === 'social' ? 'Вместе' : offer.kind === 'partner' ? 'Партнёр' : 'Сервис';
-    return `<div class="offer-card"><span class="black-chip">${kind}</span><strong>${escapeHTML(offer.title)}</strong><small>${escapeHTML(offer.terms)}</small></div>`;
-  }
+  const verdictLabel = { full: 'Зачтено', streak: 'Только серия', none: 'Без награды' };
+  const firstName = () => state().nickname || 'Клиент';
 
   /* ---------- Банк ---------- */
 
@@ -64,7 +56,7 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
 
   function savings() {
     const s = state();
-    const target = { savings: 'На накопительный счёт', charity: 'В благотворительный фонд' }[s.bonusTarget] || 'Игровой счёт Сбер Улыбки';
+    const target = { savings: 'На накопительный счёт', charity: 'В благотворительный фонд' }[s.bonusTarget] || 'Счёт Сбер Улыбки';
     return `<section class="sb-page"><h1 class="sb-title">Накопления</h1>
       <div class="sb-panel"><small>Накопительный счёт •• 9081</small><strong class="sb-big">12 400 ₽</strong><small>7% годовых</small></div>
       <div class="sb-list">${btn('bonustarget', `<span class="sb-row-icon green">${icon('smile')}</span><span class="sb-row-main"><strong>Бонусы за улыбки</strong><small>${target}</small></span><b>›</b>`, 'sb-row')}</div>
@@ -91,7 +83,7 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
     const list = state().events.filter(e => e.ts).sort((a, b) => b.ts - a.ts);
     const day = ts => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(new Date(ts));
     const time = ts => new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
-    if (!list.length) return `<section class="sb-page"><h1 class="sb-title">История</h1><p class="sb-note">Здесь появятся оплаты улыбкой и решение антифрода по каждой.</p>${btn('pay', 'Оплатить улыбкой', 'sb-button')}</section>`;
+    if (!list.length) return `<section class="sb-page"><h1 class="sb-title">История</h1><p class="sb-note">Здесь появятся оплаты улыбкой и решение антифрода по каждой.</p>${btn('gosmile', 'Открыть Сбер Улыбку', 'sb-button')}</section>`;
     let lastDay = '';
     const rows = list.map(e => {
       const who = e.member && e.member !== 'me' ? (state().family || []).find(m => m.id === e.member)?.name : '';
@@ -104,36 +96,5 @@ window.makeBankScreens = function makeBankScreens({ getState, today, icon, btn, 
     return `<section class="sb-page"><h1 class="sb-title">История</h1><div class="sb-list flat">${rows}</div></section>`;
   }
 
-  /* ---------- Сбер Улыбка (мини-приложение, макеты Figma) ---------- */
-
-  // Дополнительные карточки главной в тех же компонентах, что «Стрик» в макете.
-  function homeExtras() {
-    const s = state(), b = features.budget(s.events, today());
-    const fam = features.familyStreak(s.events, today());
-    const pause = s.pauseOffer?.day === today() && features.daysSinceSmile(s.events, today()) >= 3 ? s.pauseOffer : null;
-    const paidToday = id => s.events.some(e => e.ts && !e.refunded && e.day === today() && (e.member || 'me') === id && e.counted !== 'none');
-    const fm = members();
-    const cols = Math.min(fm.length + ((s.family || []).length ? 0 : 1), 5);
-    const offer = pause ? catalog.offers.find(o => o.id === pause.offerId) : null;
-    return `<section class="daily extras">
-      ${offer ? `<div class="rhythm-panel offer-panel"><div class="rhythm-head"><strong>${icon('spark')} Персональное предложение</strong><span>Давно не виделись</span></div><p class="offer-text">${escapeHTML(pause.message)}</p><p class="offer-terms"><b>${escapeHTML(offer.title)}.</b> ${escapeHTML(offer.terms)}</p></div>` : ''}
-      ${btn('family', `<span class="rhythm-head"><strong>${icon('people')} Семейный стрик</strong><span>${fam} ${dayWord(fam)} вместе</span></span><span class="rhythm-week family" style="grid-template-columns:repeat(${cols},1fr)">${fm.map(m => `<span class="${paidToday(m.id) ? 'marked' : ''} ${m.id === 'me' ? 'now-me' : ''}">${escapeHTML(m.name)}<b>${paidToday(m.id) ? '✓' : '·'}</b></span>`).join('')}${(s.family || []).length ? '' : '<span class="add">Семья<b>+</b></span>'}</span>`, 'rhythm-panel family-card')}
-      ${btn('budget', `<span class="rhythm-head"><strong>${icon('clock')} Умный бюджет</strong><span class="lime">7 дней</span></span><span class="budget-stats"><span><b>${b.count}</b>оплат улыбкой</span><span><b>${Math.max(0, Math.round(b.secondsSaved / 60))} мин</b>у касс сэкономлено</span><span><b>${fmt(b.total)} ₽</b>без карты и телефона</span></span>`, 'rhythm-panel budget-card')}
-    </section>`;
-  }
-
-  function terminalSheet(draft) {
-    const list = catalog.partners.filter(p => state().expert || !p.id.startsWith('msk'));
-    const who = members();
-    return `<form id="terminal" class="terminal">
-      <p class="sheet-lead">В жизни оплата проходит на терминале. Здесь — эмулятор для демо.</p>
-      <span class="form-label">Где платишь</span>
-      <div class="partner-list">${list.map(p => `<label class="partner"><input type="radio" name="partner" value="${p.id}" ${draft.partner === p.id ? 'checked' : ''}><span><strong>${escapeHTML(p.name)}</strong><small>${catalog.categories[p.category]}</small></span></label>`).join('')}</div>
-      <label class="form-label" for="amount">Сумма, ₽</label>
-      <div class="amount-row"><input id="amount" name="amount" type="number" min="1" max="100000" step="1" required value="${draft.amount}" inputmode="numeric">${[50, 320, 1250].map(v => `<button type="button" class="chip-btn" data-action="amountpreset" data-id="${v}">${v}</button>`).join('')}</div>
-      ${who.length > 1 ? `<span class="form-label">Кто платит</span><div class="tabs-strip">${who.map(m => `<label class="chip-radio"><input type="radio" name="member" value="${m.id}" ${draft.member === m.id ? 'checked' : ''}><span>${escapeHTML(m.name)}</span></label>`).join('')}</div>` : '<input type="hidden" name="member" value="me">'}
-      <button class="primary block">${icon('scan')} Оплатить улыбкой</button></form>`;
-  }
-
-  return { sber, savings, payments: paymentsPage, history: historyPage, homeExtras, terminalSheet, offerCard, gosList, verdictLabel };
+  return { sber, savings, payments: paymentsPage, history: historyPage, gosList, verdictLabel };
 };

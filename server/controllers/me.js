@@ -3,12 +3,12 @@
 const V = require('../views/presenters');
 
 module.exports = ({ models, now, HttpError, services }) => {
-  const summary = id => { const r = models.payments.summary(id); return { total: r.total, counted: r.counted || 0, streakOnly: r.streak_only || 0, rejected: r.rejected || 0, refunded: r.refunded || 0, amount: r.amount }; };
   return [
     // Профиль, прогресс и все оплаты — для нового устройства или после переустановки.
     ['GET', /^\/api\/me$/, ({ me }) => ({
       user: V.user(me.user), state: me.user.state_json ? JSON.parse(me.user.state_json) : null, stateUpdatedAt: me.user.state_updated_at,
-      payments: models.payments.history(me.user.id).map(V.payment), summary: summary(me.user.id)
+      payments: models.payments.history(me.user.id).map(V.payment), grants: models.grants.list(me.user.id).map(V.grant),
+      summary: services.payments.summary(me.user.id), unread: models.notifications.unread(me.user.id)
     })],
 
     ['PATCH', /^\/api\/me$/, ({ req, me, body }) => {
@@ -20,6 +20,11 @@ module.exports = ({ models, now, HttpError, services }) => {
         models.users.setNotifyGeo(me.user.id, !!body.notifyGeo);
         models.audit.log(body.notifyGeo ? 'geo_consent_on' : 'geo_consent_off', req, me.user.id, null, now());
       }
+      if (body.notifyPrefs && typeof body.notifyPrefs === 'object') {
+        const prefs = V.notifyPrefs(me.user);
+        for (const k of Object.keys(V.PREFS)) if (typeof body.notifyPrefs[k] === 'boolean') prefs[k] = body.notifyPrefs[k];
+        models.users.setNotifyPrefs(me.user.id, prefs);
+      }
       return { user: V.user(models.users.byId(me.user.id)) };
     }],
 
@@ -27,7 +32,7 @@ module.exports = ({ models, now, HttpError, services }) => {
     ['PUT', /^\/api\/me\/state$/, ({ me, body }) => {
       const state = body.state;
       if (!state || typeof state !== 'object' || Array.isArray(state)) throw new HttpError(400, 'bad_state', 'Нужен объект state');
-      const { events, expert, dayOffset, ...rest } = state;
+      const { events, grants, expert, dayOffset, lb, ...rest } = state;  // оплаты, начисления и рейтинг — только с сервера
       const json = JSON.stringify(rest);
       if (json.length > 64 * 1024) throw new HttpError(413, 'too_large', 'Слишком большой прогресс');
       models.users.setState(me.user.id, json, now());
@@ -46,7 +51,7 @@ module.exports = ({ models, now, HttpError, services }) => {
     ['DELETE', /^\/api\/me$/, ({ req, me }) => {
       const id = me.user.id;
       models.transaction(() => {
-        for (const m of ['payments', 'pushSubs', 'notifications', 'geo', 'sessions']) models[m].removeForUser(id);
+        for (const m of ['payments', 'grants', 'pushSubs', 'nativeTokens', 'notifications', 'geo', 'sessions']) models[m].removeForUser(id);
         models.otp.removeForPhone(me.user.phone);
         models.users.remove(id);
       });

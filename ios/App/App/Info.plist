@@ -27,7 +27,14 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Фронтальная камера нужна, чтобы подсказать повороты головы. Видео обрабатывается на iPhone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>По вашему запросу Smile Pay подставит координаты места на карте.</string>
+	<string>Показать вас на карте и подсказать, где рядом можно заплатить улыбкой.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Подключение к серверу Сбер Улыбки в вашей сети.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

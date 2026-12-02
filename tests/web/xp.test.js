@@ -1,55 +1,84 @@
-// Тесты опыта (XP) по макету: задания дня, серия, бейджи. Запуск: npm test
+// Тесты наград: опыт, серия, бейджи, кэшбэк, следующая награда (dist/rewards.js). Запуск: npm test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const R = require('../../dist/rewards.js');
 
-const ctx = { window: {}, Intl, Date, Math, Set, Map, Number, String, Array, Object };
-vm.createContext(ctx);
-for (const file of ['features.js', 'offers.js', 'screens.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../../dist', file), 'utf8'), ctx, { filename: file });
-
-const TODAY = 20787;  // 30.11.2026
-function screensFor(events, extra = {}) {
-  const state = { events, places: [], family: [], bonusDays: [], frozenDays: [], ...extra };
-  return ctx.window.makeSmileScreens({
-    getState: () => state, today: () => TODAY, goalDays: () => 0, goalDone: () => false, duoDone: () => false,
-    btn: (a, l) => `<button data-action="${a}">${l}</button>`, escapeHTML: s => String(s),
-    features: ctx.window.smileFeatures, catalog: ctx.self?.smileCatalog || ctx.window.smileCatalog || ctx.smileCatalog
-  });
-}
-const pay = (day, category, over = {}) => ({ id: day + category + Math.random(), ts: day * 864e5, day, amount: 320, category, member: 'me', counted: 'full', ...over });
+const TODAY = 20787;  // 30.11.2026, понедельник
+const st = (events, extra = {}) => ({ events, grants: [], bonusDays: [], frozenDays: [], ...extra });
+const pay = (day, category, over = {}) => ({ id: day + category + Math.random(), ts: day * 864e5, day, amount: 320, category, member: 'me', counted: 'full', partner: category, ...over });
 
 test('задание по категории засчитывается один раз в день', () => {
-  const s = screensFor([pay(TODAY, 'coffee'), pay(TODAY, 'coffee'), pay(TODAY, 'coffee')]);
-  const coffee = s.ledger().filter(e => e.key === 'coffee');
+  const coffee = R.ledger(st([pay(TODAY, 'coffee'), pay(TODAY, 'coffee'), pay(TODAY, 'coffee')]), TODAY).filter(e => e.key === 'coffee');
   assert.equal(coffee.length, 1);
   assert.equal(coffee[0].xp, 80);
 });
 
-test('оплата, отклонённая антифродом, и возврат не дают опыта', () => {
-  const s = screensFor([pay(TODAY, 'coffee', { counted: 'none' }), pay(TODAY, 'groceries', { refunded: true })]);
-  assert.equal(s.xp(), 0);
+test('оплата, отклонённая антифродом, возврат и оплата близкого не дают опыта', () => {
+  assert.equal(R.xp(st([pay(TODAY, 'coffee', { counted: 'none' }), pay(TODAY, 'groceries', { refunded: true }), pay(TODAY, 'food', { member: 'mom' })]), TODAY), 0);
 });
 
-test('метро дешевле 100 ₽ идёт в серию и закрывает задание «Оплата в метро»', () => {
-  const s = screensFor([pay(TODAY, 'transport', { amount: 50, counted: 'streak' })]);
-  assert.equal(s.streak(), 1);
-  assert.ok(s.ledger().some(e => e.key === 'transport'));
+test('поездка дешевле 100 ₽ идёт в серию и закрывает задание', () => {
+  const s = st([pay(TODAY, 'transport', { amount: 50, counted: 'streak' })]);
+  assert.equal(R.streak(s, TODAY), 1);
+  assert.ok(R.taskDone(s, TODAY, 'transport'));
 });
 
-test('серия 7 дней даёт бейдж «Молния» и +250 XP', () => {
-  const s = screensFor(Array.from({ length: 7 }, (_, i) => pay(TODAY - 6 + i, 'coffee')));
-  assert.equal(s.streak(), 7);
-  const badge = s.ledger().find(e => e.key === 'streak-7');
-  assert.equal(badge.sub, 'Бейдж «Молния»');
-  assert.equal(badge.xp, 250);
+test('серия 7 дней даёт бейдж «Молния», +250 XP, заморозку и +1% к кэшбэку', () => {
+  const s = st(Array.from({ length: 7 }, (_, i) => pay(TODAY - 6 + i, 'coffee')));
+  assert.equal(R.streak(s, TODAY), 7);
+  const badge = R.ledger(s, TODAY).find(e => e.key === 'streak-7');
+  assert.deepEqual([badge.sub, badge.xp], ['Бейдж «Молния»', 250]);
+  assert.equal(R.freezesLeft(s, TODAY), 2);
+  assert.equal(R.streakBonus(7), 1);
 });
 
 test('заморозка сохраняет серию в день без оплаты и тратит лёд', () => {
   const events = [pay(TODAY - 2, 'coffee'), pay(TODAY - 1, 'coffee')];
-  assert.equal(screensFor(events).freezesLeft(), 1);
-  const s = screensFor(events, { frozenDays: [TODAY] });
-  assert.equal(s.streak(), 3);
-  assert.equal(s.freezesLeft(), 0);
+  assert.equal(R.freezesLeft(st(events), TODAY), 1);
+  const s = st(events, { frozenDays: [TODAY] });
+  assert.equal(R.streak(s, TODAY), 3);
+  assert.equal(R.freezesLeft(s, TODAY), 0);
+});
+
+test('кэшбэк складывается из видимых частей и не больше 10%', () => {
+  const none = st([]);
+  assert.equal(R.rate(none, TODAY, 'fuel', { smile: false }), 1, 'обычная категория — как картой');
+  assert.equal(R.rate(none, TODAY, 'coffee', { smile: true }), 7, 'категория месяца 5 + терминал улыбки 2');
+  assert.equal(R.rate(none, TODAY, 'utilities', { smile: true }), 0);
+  const week = st(Array.from({ length: 7 }, (_, i) => pay(TODAY - 6 + i, 'coffee')));
+  assert.deepEqual(R.rateParts(week, TODAY, 'coffee', { smile: true }).map(p => p[1]), [5, 2, 1, 1]);
+  const month = st(Array.from({ length: 30 }, (_, i) => pay(TODAY - 29 + i, 'coffee', { partner: 'p' + i })));
+  assert.equal(R.rate(month, TODAY, 'coffee', { smile: true }), 10);
+});
+
+test('следующая награда: сколько осталось и что даст; ближайшая — первой', () => {
+  const s = st([pay(TODAY - 1, 'coffee'), pay(TODAY, 'coffee')]);
+  const streakNext = R.next(s, TODAY).find(n => n.id === 'streak');
+  assert.equal(streakNext.left, 1);
+  assert.match(streakNext.gives, /\+100 XP/);
+  const list = R.next(s, TODAY);
+  assert.ok(list.every((n, i) => !i || list[i - 1].pct >= n.pct));
+});
+
+test('пропущенные вчера задания и прерванная серия видны', () => {
+  const s = st([pay(TODAY - 4, 'coffee'), pay(TODAY - 3, 'coffee'), pay(TODAY - 2, 'coffee')]);
+  assert.equal(R.lostStreak(s, TODAY), 3);
+  assert.deepEqual(R.missed(s, TODAY).map(m => m.key), ['coffee', 'transport']);
+  assert.equal(R.lostStreak(st([]), TODAY), 0);
+  assert.deepEqual(R.missed(st([]), TODAY), [], 'новичку ничего не «пропускаем»');
+});
+
+test('начисления и задания из админ-панели попадают в опыт, кэшбэк и заморозки', () => {
+  const g = (kind, amount, over = {}) => ({ id: Math.random(), kind, amount, day: TODAY, title: 'x', key: null, ...over });
+  const s = st([], { grants: [g('xp', 300), g('cashback', 50), g('freeze', 2), g('task', 80, { key: 'coffee' }), g('task', 120, { key: 'weekly' })] });
+  assert.equal(R.xp(s, TODAY), 500);
+  assert.equal(R.cashbackTotal(s, TODAY), 50);
+  assert.equal(R.freezesLeft(s, TODAY), 3);
+  assert.ok(R.taskDone(s, TODAY, 'coffee') && R.taskDone(s, TODAY, 'weekly'));
+});
+
+test('каждый бейдж объясняет, как получить и что даёт', () => {
+  for (const b of R.badges(st([]), TODAY)) assert.ok(b.how && b.gives && b.target > 0 && !b.won, b.title);
+  const city = st(['a', 'b', 'c', 'd', 'e'].map(p => pay(TODAY, 'coffee', { partner: p })));
+  assert.ok(R.badges(city, TODAY).find(b => b.id === 'city').won);
 });

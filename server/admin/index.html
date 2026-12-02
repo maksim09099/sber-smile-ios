@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Админ-панель · Сбер Улыбка</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <main id="login" hidden>
+    <form id="login-form">
+      <h1>Админ-панель</h1>
+      <p>Сбер Улыбка · тестовая среда</p>
+      <label for="key">Ключ администратора</label>
+      <input id="key" type="password" autocomplete="current-password" required>
+      <button>Войти</button>
+      <p class="err" id="login-err" role="alert"></p>
+      <small>Ключ лежит на сервере: server/data/admin-token.txt</small>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header>
+      <b>Сбер Улыбка</b><span class="env">Тестовая среда · деньги не списываются</span>
+      <nav id="views">
+        <button data-view="control" class="on">Управление</button>
+        <button data-view="data">Данные</button>
+        <button data-view="audit">Журнал</button>
+      </nav>
+      <button id="logout" class="ghost">Выйти</button>
+    </header>
+
+    <section data-page="control" class="control">
+      <aside>
+        <h2>Пользователи</h2>
+        <div id="users"></div>
+      </aside>
+      <div id="panel"><p class="empty">Выберите пользователя слева.</p></div>
+    </section>
+    <section data-page="data" hidden>
+      <div class="cards" id="cards"></div>
+      <h2>Рейтинг Якутска</h2><div class="tbl" id="t-rank"></div>
+      <h2>Оплаты и антифрод</h2><div class="tbl" id="t-pay"></div>
+      <h2>Уведомления</h2><div class="tbl" id="t-note"></div>
+      <h2>Сессии</h2><div class="tbl" id="t-sess"></div>
+    </section>
+    <section data-page="audit" hidden><h2>Журнал действий</h2><div class="tbl" id="t-audit"></div></section>
+  </div>
+  <div id="toast" role="status"></div>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

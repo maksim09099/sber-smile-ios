@@ -110,7 +110,35 @@ const SCHEMA = [
   // 2 — рейтинг города: демо-соперники и город пользователя
   `ALTER TABLE users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE users ADD COLUMN city TEXT NOT NULL DEFAULT 'Якутск';
-   CREATE INDEX payments_ts ON payments(ts);`
+   CREATE INDEX payments_ts ON payments(ts);`,
+  // 3 — админ-панель: тестовые оплаты отделены от настоящих, начисления, нативные пуши, настройки уведомлений
+  `ALTER TABLE payments ADD COLUMN source TEXT NOT NULL DEFAULT 'sandbox';   -- sandbox — тестовый терминал; bank — настоящий (нужен API банка)
+   ALTER TABLE payments ADD COLUMN cashback INTEGER NOT NULL DEFAULT 0;       -- ₽, считает сервер
+   ALTER TABLE payments ADD COLUMN cashback_rate REAL NOT NULL DEFAULT 0;
+   ALTER TABLE users ADD COLUMN day_offset INTEGER NOT NULL DEFAULT 0;        -- сдвиг «сегодня» для показа (только из админки)
+   ALTER TABLE users ADD COLUMN notify_prefs TEXT;
+   CREATE TABLE grants (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id TEXT NOT NULL REFERENCES users(id),
+     kind TEXT NOT NULL,                      -- xp | cashback | freeze | task | rating
+     key TEXT,                                -- для task: coffee, transport, weekly…
+     day INTEGER NOT NULL,
+     amount INTEGER NOT NULL,
+     title TEXT NOT NULL,
+     source TEXT NOT NULL DEFAULT 'admin',    -- admin | prize
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX grants_user ON grants(user_id, created_at);
+   CREATE UNIQUE INDEX grants_once ON grants(user_id, kind, key, day) WHERE key IS NOT NULL;
+   CREATE TABLE native_tokens (
+     token TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id),
+     platform TEXT NOT NULL,                  -- ios | android
+     created_at INTEGER NOT NULL,
+     last_ok_at INTEGER,
+     failures INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX native_user ON native_tokens(user_id);`
 ];
 
 function open(file) {

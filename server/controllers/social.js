@@ -4,7 +4,7 @@ const catalog = require('../../dist/offers.js');
 const DAY = 86400000, MIN = 60000;
 
 module.exports = ({ models, services, limit, now, HttpError, vapid, version, config }) => {
-  const { geo, notifier, leaderboard } = services;
+  const { geo, notifier, leaderboard, nearby } = services;
   return [
     ['GET', /^\/api\/health$/, () => ({ ok: true, version, time: now(), sms: config.smsMode }), { auth: false }],
     ['GET', /^\/api\/catalog$/, () => ({ partners: catalog.partners, categories: catalog.categories, offers: catalog.offers,
@@ -19,23 +19,14 @@ module.exports = ({ models, services, limit, now, HttpError, vapid, version, con
       const lat = Number(body.lat), lon = Number(body.lon);
       if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) throw new HttpError(400, 'bad_coords', 'Неверные координаты');
       limit('geo:' + me.user.id, 12, MIN);
-      if (!me.user.notify_geo) return { nudge: null, reason: 'no_consent' };
-      const t = now(), prev = models.geo.last(me.user.id);
-      let speedKmh = body.speed !== null && Number.isFinite(Number(body.speed)) ? Number(body.speed) * 3.6 : null;
-      if (speedKmh == null && prev && t - prev.ts < 10 * MIN && t > prev.ts) speedKmh = geo.distanceM(prev, { lat, lon }) / 1000 / ((t - prev.ts) / 3600e3);
-      models.geo.save(me.user.id, lat, lon, t);
-      const hit = geo.nearest({ lat, lon });
-      if (!hit) return { nudge: null, reason: 'nothing_near' };
-      if (models.notifications.recentForPoi(me.user.id, hit.poi.id, t - geo.rules.poiCooldownMs)) return { nudge: null, reason: 'cooldown', poi: hit.poi.name };
-      if (models.notifications.geoCountSince(me.user.id, t - DAY) >= geo.rules.dailyLimit) return { nudge: null, reason: 'daily_limit' };
-      const nudge = await notifier.deliver(me.user.id, { ...geo.message(hit, speedKmh), poiId: hit.poi.id, url: hit.poi.kind === 'museum' ? '#smilepay' : '#quests' });
-      return { nudge, distance: Math.round(hit.dist), speedKmh: speedKmh == null ? null : Math.round(speedKmh) };
+      return nearby(me.user, { lat, lon, speedMs: body.speed ?? null });
     }],
 
     // Карта: сколько раз сегодня платили улыбкой в каждой точке — по всем пользователям, без имён и сумм.
     ['GET', /^\/api\/map\/stats$/, () => ({ since: now() - DAY, terminals: models.payments.terminalStats(now() - DAY) }), { auth: false }],
 
     ['GET', /^\/api\/notifications$/, ({ me }) => ({ notifications: models.notifications.list(me.user.id) })],
+    ['POST', /^\/api\/notifications\/read$/, ({ me }) => { models.notifications.markAllRead(me.user.id, now()); return { ok: true }; }],
     ['POST', /^\/api\/notifications\/(\d+)\/read$/, ({ me, params }) => { models.notifications.markRead(Number(params[0]), me.user.id, now()); return { ok: true }; }],
 
     ['GET', /^\/api\/push\/key$/, () => ({ publicKey: vapid.publicKey }), { auth: false }],
@@ -48,10 +39,15 @@ module.exports = ({ models, services, limit, now, HttpError, vapid, version, con
       return { ok: true };
     }],
     ['POST', /^\/api\/push\/unsubscribe$/, ({ me, body }) => { models.pushSubs.remove(me.user.id, String(body.endpoint || '')); return { ok: true }; }],
-    ['POST', /^\/api\/push\/test$/, async ({ me }) => {
-      limit('pushtest:' + me.user.id, 5, MIN);
-      return { notification: await notifier.deliver(me.user.id, { kind: 'system', title: 'Сбер Улыбка', body: 'Уведомления работают. Будем подсказывать, где рядом можно заплатить улыбкой.', url: '#home' }) };
+    // iOS-сборка Capacitor: токен APNs.
+    ['POST', /^\/api\/push\/native$/, ({ req, me, body }) => {
+      const token = String(body.token || ''), platform = body.platform === 'android' ? 'android' : 'ios';
+      if (!/^[\w:.-]{32,400}$/.test(token)) throw new HttpError(400, 'bad_token', 'Неверный токен устройства');
+      models.nativeTokens.upsert(me.user.id, token, platform, now());
+      models.audit.log('push_native', req, me.user.id, { platform }, now());
+      return { ok: true, delivery: services.apns.configured };
     }],
+    ['POST', /^\/api\/push\/native\/remove$/, ({ me, body }) => { models.nativeTokens.remove(me.user.id, String(body.token || '')); return { ok: true }; }],
     ['POST', /^\/api\/stream\/ticket$/, ({ me }) => ({ ticket: notifier.ticket(me.user.id) })]
   ];
 };

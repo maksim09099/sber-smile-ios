@@ -1,7 +1,7 @@
 /* Сервер Сбер Улыбки — точка сборки (MVC):
  *   models/       Model: SQL и таблицы (users, sessions, payments, notifications…)
  *   views/        View: как данные выглядят в ответах API (без хэшей и служебных полей)
- *   controllers/  Controller: маршруты API — auth, me, payments, social (рейтинг, «рядом», пуши), admin
+ *   controllers/  Controller: маршруты API — auth, me, payments, social (рейтинг, «рядом», пуши), admin (защищённая панель)
  *   services/     бизнес-логика: антифрод, рейтинг города, уведомления (SSE + Web Push), геоточки, демо-соперники
  *   http/         HTTP-слой: тело запроса, IP, CORS, ограничение частоты, маршрутизатор
  * Без внешних зависимостей: node:http, node:sqlite, node:crypto. Раздаёт и приложение из dist/. */
@@ -46,9 +46,14 @@ function createApp(options = {}) {
   const adminToken = options.adminToken || process.env.ADMIN_TOKEN || readOrCreate(path.join(config.dataDir, 'admin-token.txt'), () => crypto.randomBytes(18).toString('base64url'));
   const limiter = kit.createLimiter(now);
 
-  const services = { geo, push, antifraud: require('./services/antifraud') };
-  services.notifier = require('./services/notifier')({ models, vapid, config, now });
+  const services = { geo, push, antifraud: require('./services/antifraud'), apns: require('./services/apns')({ env: options.env || process.env, now, ...(options.apnsSend ? { send: options.apnsSend } : {}) }) };
+  services.notifier = require('./services/notifier')({ models, vapid, config, now, apns: services.apns });
   services.leaderboard = require('./services/leaderboard')({ models, now });
+  services.progress = require('./services/progress')({ models, now });
+  services.payments = require('./services/payments')({ models, services, now });
+  services.nearby = require('./services/nearby')({ models, notifier: services.notifier, now });
+  services.reminders = require('./services/reminders')({ models, services, now });
+  services.adminAuth = require('./services/admin-auth')({ adminToken, now });
   if (config.smsMode === 'demo' && config.demoRivals) require('./services/demo')({ models, now }).seed();
 
   const ctx = {
@@ -73,9 +78,13 @@ function createApp(options = {}) {
 
   function serveStatic(req, res, url) {
     let rel = decodeURIComponent(url.pathname);
-    if (rel === '/admin' || rel === '/admin/') {
-      res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
-      return res.end(fs.readFileSync(path.join(__dirname, 'admin.html')));
+    // Админ-панель — отдельные файлы вне приложения, со строгой политикой безопасности.
+    const panel = { '/admin': 'index.html', '/admin/': 'index.html', '/admin/admin.css': 'admin.css', '/admin/admin.js': 'admin.js' }[rel];
+    if (panel) {
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(panel)], 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'admin', panel)));
     }
     if (rel === '/') rel = '/index.html';
     const file = path.normalize(path.join(DIST, rel));
@@ -112,11 +121,7 @@ function createApp(options = {}) {
       }
       const r = router.match(req.method, url.pathname);
       if (!r) throw new kit.HttpError(404, 'not_found', 'Нет такого метода API');
-      if (r.admin) {
-        const given = String(req.headers['x-admin-token'] || '');
-        if (given.length !== adminToken.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(adminToken)))
-          throw new kit.HttpError(401, 'admin_only', 'Нужен ключ администратора');
-      }
+      if (r.admin && !services.adminAuth.check(req)) throw new kit.HttpError(401, 'admin_only', 'Нужен вход в админ-панель');
       const body = await kit.readBody(req);
       let me = null;
       if (r.auth === true) me = authenticate(req);
@@ -129,15 +134,16 @@ function createApp(options = {}) {
   }
 
   const server = http.createServer((req, res) => { handle(req, res); });
+  const stopJobs = options.jobs === false ? () => {} : services.reminders.start();
   // Остановка: сначала закрываем потоки уведомлений, иначе сервер ждёт их вечно.
   function stop() {
     return new Promise(resolve => {
-      limiter.stop(); services.notifier.closeAll();
+      limiter.stop(); stopJobs(); services.notifier.closeAll();
       server.close(() => { db.close(); resolve(); });
       server.closeAllConnections?.();
     });
   }
-  return { server, stop, db, config, adminToken, vapid, deliver: services.notifier.deliver };
+  return { server, stop, db, config, adminToken, vapid, models, services };
 }
 
 module.exports = { createApp };
