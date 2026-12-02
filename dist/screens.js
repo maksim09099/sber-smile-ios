@@ -239,7 +239,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       ${done ? `<p class="p-ok">Выполнено. Следующее — ${k === 'weekly' ? 'на новой неделе' : 'завтра'}.</p>` : `<p class="p-lead">${k === 'utilities' ? 'Оплатите ЖКХ или налог и подтвердите улыбкой.' : k === 'transport' ? 'Оплатите поездку улыбкой, сумма любая.' : 'Оплатите улыбкой от 100 ₽.'}</p>`}
       ${n && !done ? `<p class="p-note">Ближайшая награда — ${n.title}: ${n.leftText[0].toLowerCase()}${n.leftText.slice(1)}</p>` : ''}
       ${where.length ? h3('Где выполнить') + list(where.map(partnerRow).join('')) : ''}
-      ${done ? '<a class="p-btn p-btn-light" href="#quests">К заданиям</a>' : k === 'utilities' ? pbtn('gosall', 'Выбрать платёж') : btn('paytask', 'Оплатить улыбкой', 'p-btn', `data-id="${k}"`)}`, {back: true});
+      ${done ? '<a class="p-btn p-btn-light" href="#quests">К заданиям</a>' : k === 'utilities' ? pbtn('gosall', 'Приступить к заданию') : btn('paytask', 'Приступить к заданию', 'p-btn', `data-id="${k}"`)}`, {back: true});
   }
   const partnerRow = p => prow({tone: R.TASKS[p.category]?.tone || 'green', icon: R.TASKS[p.category]?.icon || 'book', title: escapeHTML(p.name), sub: catalog.categories[p.category], val: `${fmtRate(partnerRate(p))}%`}, {action: 'partner', id: p.id});
 
@@ -364,7 +364,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   function badgeSheet(id) {
     const b = R.badges(state(), today()).find(x => x.id === id); if (!b) return '';
     return `<section class="p-badgesheet">${badgeArt(b.art, b.won ? '' : 'off')}<h2 id="sheet-title">${b.title}</h2><p class="p-lead">${b.how}</p><p class="p-gives">${b.gives}</p>
-      ${b.won ? '<p class="p-ok">Получен</p>' : bar(Math.round(b.value * 100 / b.target)) + `<p class="p-note">${b.value} из ${b.target}</p>`}${b.won ? btn('close', 'Понятно', 'p-btn') : btn('pay', 'Оплатить улыбкой', 'p-btn')}</section>`;
+      ${b.won ? '<p class="p-ok">Получен</p>' : bar(Math.round(b.value * 100 / b.target)) + `<p class="p-note">${b.value} из ${b.target}</p>`}${b.won ? btn('close', 'Понятно', 'p-btn') : btn('pay', 'Приступить к заданию', 'p-btn')}</section>`;
   }
 
   /* ---------- Рейтинг Якутска ---------- */
