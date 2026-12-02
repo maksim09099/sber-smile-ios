@@ -203,7 +203,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       ${nextCard()}
       ${h3('Сегодня', more('Все задания', 'quests'))}
       ${list(R.DAILY.map(taskRow).join(''))}
-      ${list(rankRow())}`, {right: bell(), cls: 'p-home has-dock'}) + dock(btn('pay', `${ic('face')}Оплатить улыбкой`, 'p-btn'));
+      ${list(rankRow())}`, {right: bell(), cls: 'p-home has-dock'}) + dock(`<a class="p-btn" href="#map">${ic('pin')}Где платить улыбкой</a>`);
   }
   // Откуда берётся кэшбэк — по частям.
   function benefitSheet() {
