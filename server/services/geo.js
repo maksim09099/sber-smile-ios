@@ -5,12 +5,7 @@
 'use strict';
 const catalog = require('../../dist/offers.js');
 
-const museums = [
-  { id: 'museum-mammoth', name: 'Музей мамонта', lat: 62.0185, lon: 129.7055, radius: 350 },
-  { id: 'museum-art', name: 'Национальный художественный музей', lat: 62.0287, lon: 129.7298, radius: 250 },
-  { id: 'museum-khomus', name: 'Музей хомуса народов мира', lat: 62.0284, lon: 129.7262, radius: 250 },
-  { id: 'museum-history', name: 'Музей истории и культуры народов Севера', lat: 62.0233, lon: 129.7395, radius: 300 }
-].map(m => ({ ...m, kind: 'museum' }));
+const museums = catalog.places.filter(p => p.kind === 'museum');  // один список с картой приложения (dist/offers.js)
 
 const partners = catalog.partners
   .filter(p => p.id.startsWith('ykt-'))

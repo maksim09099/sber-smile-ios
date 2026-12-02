@@ -808,19 +808,74 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     </section>`;
   }
 
+  /* ---------- Карта (центральная вкладка): 3D-карта Якутска со всеми точками, как в Blink ---------- */
+  const MAP_KIND = {coffee: ['coffee', '#5FD8D0'], groceries: ['bag', '#FFCB52'], pharmacy: ['health', '#F4A9DD'], food: ['food', '#FF9B62'],
+    transport: ['bus', '#B9A2F4'], fuel: ['gas', '#8ED3FF'], education: ['book', '#D9F75B'], gos: ['doc', '#00E55B'], office: ['bank', '#21A038'], museum: ['star', '#C9B6FF']};
+  const MAP_KIND_NAME = {gos: 'Госуслуги и ЖКХ', office: 'Сбер', museum: 'Музей'};
+  const MAP_FILTERS = [['all', 'Все точки'], ['smile', 'Терминалы улыбки'], ['coffee', 'Кофейни'], ['groceries', 'Продукты'], ['pharmacy', 'Аптеки'], ['food', 'Кафе'], ['fuel', 'АЗС'], ['gos', 'Госуслуги и ЖКХ'], ['museum', 'Музеи']];
+  function mapPoints() {
+    const bonus = catalog.smileBonus || 0;
+    const pay = catalog.partners.filter(p => p.id.startsWith('ykt-')).map(p => { const rate = cashbackRate(p.category); return {...p, kind: p.category, pay: true, rate, total: rate + (p.smile ? bonus : 0)}; });
+    return [...pay, ...(catalog.places || []).map(p => ({...p, pay: false}))];
+  }
+  const mapFiltered = f => mapPoints().filter(p => f === 'all' || (f === 'smile' ? p.smile : p.kind === f));
+  function mapMarker(p, count) {
+    const [icon, color] = MAP_KIND[p.kind] || ['pin', '#ffffff'];
+    const badge = p.pay ? `+${p.total}%` : {gos: 'ЖКХ', office: 'Сбер', museum: 'музей'}[p.kind] || '';
+    return `<span class="mk-b" style="--mk:${color}">${ic(icon)}</span>${badge ? `<b class="mk-badge">${badge}</b>` : ''}${p.smile ? `<i class="mk-smile">${ic('face')}</i>` : ''}${count ? `<i class="mk-count">${count}</i>` : ''}`;
+  }
+  function pMap() {
+    const s = state(), f = filters.map || 'all', fl = MAP_FILTERS.find(x => x[0] === f) || MAP_FILTERS[0];
+    const smileCount = mapPoints().filter(p => p.smile).length;
+    return `<section class="p-mapx">
+      <div id="big-map" class="mx-map" aria-label="Карта Якутска: где платить улыбкой"></div>
+      <div class="mx-head">
+        <h1>Центральный<br>округ</h1>
+        <div class="mx-chips"><span class="mx-chip" id="map-temp">${ic('sun')} ${s.weatherC ?? '−30'} °C</span>
+          ${f === 'all' ? `<span class="mx-chip">${ic('face')} ${smileCount} терминалов улыбки · +${catalog.smileBonus}%</span>` : `<span class="mx-chip on">${fl[1]}</span>`}</div>
+      </div>
+      <div class="mx-btns">
+        ${btn('maplayer', ic('map'), 'mx-btn', 'aria-label="Спутник или улицы"')}
+        ${btn('mapfilter', ic('filter'), 'mx-btn', `aria-label="Фильтр: ${fl[1]}"`)}
+        ${btn('maplist', ic('tasks'), 'mx-btn', 'aria-label="Точки списком"')}
+        ${btn('privall', ic('shield'), 'mx-btn', 'aria-label="Привилегии"')}
+      </div>
+      ${btn('maplocate', ic('pin'), 'mx-btn mx-locate', 'aria-label="Где я"')}
+      ${btn('pay', `${ic('face')}<span>Оплатить улыбкой</span>`, 'mx-pay')}
+    </section>`;
+  }
+  function mapListSheet(f) {
+    return mapFiltered(f).sort((a, b) => Number(b.pay) - Number(a.pay) || (b.total || 0) - (a.total || 0)).map(p => {
+      const [icon] = MAP_KIND[p.kind] || ['pin'];
+      return prow({tone: p.smile ? 'green' : p.pay ? 'teal' : 'violet', icon, title: escapeHTML(p.name),
+        sub: p.pay ? `${catalog.categories[p.category]}${p.smile ? ' · терминал улыбки' : ''}` : MAP_KIND_NAME[p.kind], val: p.pay ? `${p.total}%` : ''}, {action: 'mappoint', id: p.id, chevron: !p.pay});
+    }).join('');
+  }
+  function mapPointSheet(id, count) {
+    const p = mapPoints().find(x => x.id === id); if (!p) return '';
+    const [icon, color] = MAP_KIND[p.kind] || ['pin', '#ffffff'];
+    const head = `<div class="mx-card-head"><span class="mk-b" style="--mk:${color}">${ic(icon)}</span><div><h2 id="sheet-title">${escapeHTML(p.name)}</h2><small>${p.pay ? catalog.categories[p.category] : MAP_KIND_NAME[p.kind]}</small></div></div>`;
+    if (!p.pay) return head + `<p class="mx-note">${escapeHTML(p.note || 'Билет можно оплатить улыбкой — визит засчитается в серию.')}</p>` +
+      (p.kind === 'gos' ? btn('gosall', 'Оплатить улыбкой', 'p-btn') : p.kind === 'office' ? btn('privall', 'Привилегии Smile Pay', 'p-btn') : btn('close', 'Понятно', 'p-btn'));
+    return head + `<div class="mx-rates"><div class="on"><b>${p.total}%</b><small>улыбкой</small></div><div><b>1%</b><small>картой</small></div></div>
+      ${p.smile ? `<p class="mx-smile">${ic('face')} Терминал улыбки: +${catalog.smileBonus}% кэшбэка сверху</p>` : `<p class="mx-note">В терминалах улыбки кэшбэк выше на ${catalog.smileBonus}%.</p>`}
+      ${count ? `<p class="mx-note">Сегодня здесь улыбнулись ${count} ${plural(count, 'раз', 'раза', 'раз')}</p>` : ''}
+      ${btn('paystore', 'Оплатить улыбкой здесь', 'p-btn', `data-id="${p.id}"`)}`;
+  }
+
   function tabbar(page) {
     const tabs = state().simpleMode ? [['home', 'Главная', 'home'], ['txs', 'История', 'doc'], ['profile', 'Ещё', 'more']]
-      : [['home', 'Главная', 'home'], ['quests', 'Задания', 'tasks'], ['smilepay', 'Улыбка', 'card'], ['collection', 'Бейджи', 'badge'], ['profile', 'Ещё', 'more']];
-    const current = {ranking: 'quests', streak: 'home', freeze: 'home', frozen: 'home', task: 'quests', txs: state().simpleMode ? 'txs' : 'profile'}[page] || page;
+      : [['home', 'Главная', 'home'], ['quests', 'Задания', 'tasks'], ['map', 'Карта', 'pin'], ['collection', 'Бейджи', 'badge'], ['profile', 'Ещё', 'more']];
+    const current = {smilepay: 'map', ranking: 'quests', streak: 'home', freeze: 'home', frozen: 'home', task: 'quests', txs: state().simpleMode ? 'txs' : 'profile'}[page] || page;
     return `<nav class="fx-tabbar" aria-label="Разделы Сбер Улыбки">${tabs.map(([id, label, icon]) => `<a href="#${id}"${current === id ? ' class="active" aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></a>`).join('')}</nav>`;
   }
 
   function view(page, extra) {
-    const pages = {welcome: pWelcome, phone: () => pPhone(extra || ''), home: state().simpleMode ? pSimpleHome : pHome, txs: pHistory, quests: pQuests, smilepay: pSmilePay, collection: pBadges,
+    const pages = {welcome: pWelcome, phone: () => pPhone(extra || ''), home: state().simpleMode ? pSimpleHome : pHome, txs: pHistory, map: pMap, quests: pQuests, smilepay: pSmilePay, collection: pBadges,
       profile: pProfile, ranking: pRanking, streak: pStreak, freeze: pFreeze, frozen: pFrozen, task: () => pTask(extra)};
     return (pages[page] || pHome)();
   }
   const BADGE_INFO = ['Первая оплата улыбкой в городе.', 'Серия из 7 дней с оплатой улыбкой. +250 XP.', 'Оплата улыбкой в кофейне-партнёре.', 'Оплаты улыбкой в 5 разных местах города.', 'Серия из 3 дней подряд. +100 XP.', 'Серия из 14 дней подряд. +500 XP и новый лёд.'];
-  return {view, tabbar, tour, starterList, gosList, privList, phoneText, success: pSuccess, privilege, cashbackSheet, cashbackChosen, settingsSheet, levelSheet, asterisk, ic, row,
+  return {view, tabbar, tour, mapFiltered, mapMarker, mapListSheet, mapPointSheet, MAP_FILTERS, starterList, gosList, privList, phoneText, success: pSuccess, privilege, cashbackSheet, cashbackChosen, settingsSheet, levelSheet, asterisk, ic, row,
     sticker, awards, filters, balance: xp, xp, name, days, streak, levelName, fmt, freezesLeft, ledger, TASKS, TASK_INFO, BADGE_INFO, cashbackRate};
 };

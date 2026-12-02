@@ -32,6 +32,9 @@ module.exports = ({ models, services, limit, now, HttpError, vapid, version, con
       return { nudge, distance: Math.round(hit.dist), speedKmh: speedKmh == null ? null : Math.round(speedKmh) };
     }],
 
+    // Карта: сколько раз сегодня платили улыбкой в каждой точке — по всем пользователям, без имён и сумм.
+    ['GET', /^\/api\/map\/stats$/, () => ({ since: now() - DAY, terminals: models.payments.terminalStats(now() - DAY) }), { auth: false }],
+
     ['GET', /^\/api\/notifications$/, ({ me }) => ({ notifications: models.notifications.list(me.user.id) })],
     ['POST', /^\/api\/notifications\/(\d+)\/read$/, ({ me, params }) => { models.notifications.markRead(Number(params[0]), me.user.id, now()); return { ok: true }; }],
 

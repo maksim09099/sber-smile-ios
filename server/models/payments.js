@@ -24,6 +24,8 @@ module.exports = q => ({
     FROM users u LEFT JOIN payments p ON p.user_id = u.id WHERE u.city = ? GROUP BY u.id`).all(since, city),
   countedDays: (city, since) => q(`SELECT p.user_id, p.day FROM payments p JOIN users u ON u.id = p.user_id
     WHERE u.city = ? AND p.refunded = 0 AND p.counted != 'none' AND p.ts >= ? GROUP BY p.user_id, p.day`).all(city, since),
+  // Для карты: сколько раз за период платили улыбкой в каждой точке (без имён и сумм).
+  terminalStats: since => Object.fromEntries(q("SELECT terminal_id, COUNT(*) AS n FROM payments WHERE ts >= ? AND refunded = 0 AND counted != 'none' GROUP BY terminal_id").all(since).map(r => [r.terminal_id, r.n])),
   count: () => q('SELECT COUNT(*) AS n FROM payments').get().n,
   adminList: () => q('SELECT p.id, p.ts, p.amount, p.partner, p.counted, p.rule, p.refunded, p.ip, u.phone FROM payments p JOIN users u ON u.id = p.user_id WHERE u.is_demo = 0 ORDER BY p.received_at DESC LIMIT 50').all()
 });

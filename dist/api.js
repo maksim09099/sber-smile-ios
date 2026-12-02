@@ -114,6 +114,7 @@ window.smileApi = (function api() {
     openStream, closeStream, enablePush, startGeo, stopGeo, sendGeo, setGeoConsent,
     catalog: () => req('GET', '/api/catalog'),
     leaderboard: () => req('GET', '/api/leaderboard'),
+    mapStats: () => req('GET', '/api/map/stats'),
     setName: name => req('PATCH', '/api/me', { name }),
     notifications: () => req('GET', '/api/notifications'),
     testPush: () => req('POST', '/api/push/test', {})

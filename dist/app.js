@@ -68,11 +68,11 @@
   // Нижнее меню повторяет СберБанк Онлайн: Smile Pay — третья вкладка, а не отдельное приложение.
   const tabs = [['sber','Главный','home'],['savings','Накопления','chart'],['smile','Улыбка','smile'],['payments','Платежи','arrow'],['history','История','clock']];
   // Сбер Улыбка — мини-приложение с нижним меню из макета Figma: Главная, Задания, Улыбка, Бейджи, Ещё.
-  const smilePages = new Set(['home','quests','smilepay','collection','profile','ranking','streak','freeze','frozen','task','txs']);
+  const smilePages = new Set(['home','quests','map','smilepay','collection','profile','ranking','streak','freeze','frozen','task','txs']);
   const introPages = new Set(['welcome','phone']);
   const routes = new Set([...tabs.map(t=>t[0]), ...smilePages, ...introPages, 'bank']);
   // Старые адреса из прошлых версий прототипа ведут на новые экраны.
-  const legacy = {smile: 'home', login: 'home', setup: 'phone', map: 'smilepay'};
+  const legacy = {smile: 'home', login: 'home', setup: 'phone'};
   const key = 'polarx.smile.route.2';
   const DAY = 86400000;
   const features = window.smileFeatures, catalog = window.smileCatalog;
@@ -175,6 +175,7 @@
   }
   function render(){
     if(liveMap){liveMap.remove();liveMap=null}
+    dropBigMap();
     const page=currentPage();
     const mini=isMini(page);
     document.documentElement.classList.toggle('simple-mode',!!state.simpleMode);
@@ -197,6 +198,7 @@
     if(['smilepay','ranking','txs'].includes(page)&&!state.seen?.[page]){state.seen={...state.seen,[page]:true};persist();}
     if(page==='home')maybeTour();
     if(page==='smilepay')mountMap();
+    if(page==='map')mountBigMap();
     if(page==='sber'||page==='home')maybePauseOffer();
     if(page==='ranking'&&page!==lastLbPage)loadLeaderboard();
     lastLbPage=page;
@@ -301,6 +303,59 @@
   function maybeTour(){
     if(state.tourDone||!state.entered||state.simpleMode)return;
     setTimeout(()=>{if(!modal.open&&!state.tourDone&&currentPage()==='home')show(null,screens.tour(0));},600);
+  }
+
+  /* ---------- 3D-карта (вкладка «Карта»): MapLibre, улицы с объёмными домами или спутник ---------- */
+  let bigMap = null, bigCam = null, mapStyle = 'streets', mapMarkers = [], mapCounts = {}, mapLib = null;
+  const STYLE = {
+    streets: 'https://tiles.openfreemap.org/styles/liberty',
+    satellite: {version: 8, sources: {sat: {type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri World Imagery'}},
+      layers: [{id: 'sat', type: 'raster', source: 'sat'}]}
+  };
+  function loadMapLibre() {
+    if (window.maplibregl) return Promise.resolve();
+    if (mapLib) return mapLib;
+    mapLib = new Promise((ok, fail) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'maplibre-gl.css'; document.head.appendChild(css);
+      const s = document.createElement('script'); s.src = 'maplibre-gl.js'; s.onload = ok; s.onerror = () => { mapLib = null; fail(); }; document.head.appendChild(s);
+    });
+    return mapLib;
+  }
+  function dropBigMap() {
+    if (!bigMap) return;
+    bigCam = {center: bigMap.getCenter().toArray(), zoom: bigMap.getZoom(), pitch: bigMap.getPitch(), bearing: bigMap.getBearing()};
+    bigMap.remove(); bigMap = null; mapMarkers = [];
+  }
+  function addMapMarkers() {
+    if (!bigMap) return;
+    for (const m of mapMarkers) m.remove();
+    mapMarkers = screens.mapFiltered(screens.filters.map || 'all').map(p => {
+      const el = document.createElement('button');
+      el.className = 'mk mk-' + p.kind + (p.smile ? ' smile' : '');
+      el.type = 'button';
+      el.setAttribute('aria-label', p.name);
+      el.innerHTML = screens.mapMarker(p, mapCounts[p.id] || 0);
+      el.addEventListener('click', e => { e.stopPropagation(); show(null, screens.mapPointSheet(p.id, mapCounts[p.id] || 0)); });
+      return new window.maplibregl.Marker({element: el, anchor: 'bottom'}).setLngLat([p.lon, p.lat]).addTo(bigMap);
+    });
+  }
+  async function mountBigMap() {
+    const el = document.getElementById('big-map');
+    if (!el) return;
+    try { await loadMapLibre(); } catch { el.innerHTML = '<p class="mx-off">Карта не загрузилась — нужен интернет</p>'; return; }
+    if (!el.isConnected || bigMap) return;
+    const first = !bigCam;
+    bigMap = new window.maplibregl.Map({container: el, style: STYLE[mapStyle], attributionControl: {compact: true}, maxPitch: 75,
+      ...(bigCam || {center: [129.7300, 62.0298], zoom: 14.5, pitch: 60, bearing: -20})});
+    // Подпись источников карты — свёрнутой кнопкой (i): убрать совсем нельзя по лицензии OpenStreetMap.
+    bigMap.once('load', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+    addMapMarkers();
+    el.closest('.p-mapx')?.classList.toggle('sat', mapStyle === 'satellite');
+    if (first && !reducedMotion()) bigMap.once('load', () => bigMap && bigMap.easeTo({bearing: -36, zoom: 14.8, duration: 2600}));
+    // Погода в Якутске (Open-Meteo, без ключа) и сколько раз сегодня платили улыбкой в каждой точке (с сервера).
+    if (state.weatherAt !== today()) fetch('https://api.open-meteo.com/v1/forecast?latitude=62.03&longitude=129.73&current=temperature_2m')
+      .then(r => r.json()).then(d => { state.weatherC = Math.round(d.current.temperature_2m); state.weatherAt = today(); persist(); const t = $('#map-temp'); if (t) t.lastChild.textContent = ` ${state.weatherC} °C`; }).catch(() => {});
+    if (api.online) api.mapStats().then(r => { mapCounts = r.terminals || {}; addMapMarkers(); }).catch(() => {});
   }
   function startServices(){
     api.openStream(showPush,ev=>{if(ev==='leaderboard')loadLeaderboard(true);});
@@ -937,6 +992,29 @@
       case 'help':
         show(null, screens.tour(0));
         break;
+      case 'maplayer':
+        mapStyle = mapStyle === 'streets' ? 'satellite' : 'streets';
+        if (bigMap) bigMap.setStyle(STYLE[mapStyle]);
+        document.querySelector('.p-mapx')?.classList.toggle('sat', mapStyle === 'satellite');
+        notify(mapStyle === 'satellite' ? 'Спутник' : 'Улицы в 3D'); break;
+      case 'mapfilter': {
+        const F = screens.MAP_FILTERS, i = F.findIndex(x => x[0] === (screens.filters.map || 'all'));
+        screens.filters.map = F[(i + 1) % F.length][0]; render(); notify(F[(i + 1) % F.length][1]); break;
+      }
+      case 'maplist': show('Где платить улыбкой', `<div class="fx-rows">${screens.mapListSheet(screens.filters.map || 'all')}</div>`); break;
+      case 'mappoint': {
+        const p = screens.mapFiltered('all').find(x => x.id === id);
+        close();
+        if (p && bigMap) bigMap.flyTo({center: [p.lon, p.lat], zoom: 16, pitch: 60, duration: reducedMotion() ? 0 : 1400});
+        setTimeout(() => show(null, screens.mapPointSheet(id, mapCounts[id] || 0)), reducedMotion() ? 0 : 1300); break;
+      }
+      case 'maplocate':
+        if (!bigMap) break;
+        if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
+          pos => bigMap && bigMap.flyTo({center: [pos.coords.longitude, pos.coords.latitude], zoom: 15.5, pitch: 60}),
+          () => { bigMap && bigMap.flyTo({center: [129.7310, 62.0275], zoom: 14.6, pitch: 58}); notify('Показываем центр Якутска'); }, {timeout: 6000});
+        break;
+      case 'paystore': payDraft = {partner: id, amount: payDraft?.amount || 320, member: 'me'}; paySheet(); break;
       case 'tournext': show(null, screens.tour(Number(id) || 0)); break;
       case 'starter': show('Первые шаги', screens.starterList()); break;
       case 'gosall': show('Госуслуги и ЖКХ', `<p class="muted">Подтверждайте платежи улыбкой вместо СМС — это засчитается в серию.</p><div class="fx-rows">${screens.gosList()}</div>`); break;
