@@ -311,11 +311,11 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   ];
   const opened = p => levelIndex() >= p[6] || (p[0] === 'citizen' && streak(true) >= 14);
   const privList = () => list(PRIVILEGES.map(p => prow({tone: opened(p) ? p[2] : 'miss', icon: opened(p) ? p[1] : 'lock', title: p[3], sub: opened(p) ? p[4] : `С уровня «${R.LEVELS[p[6]].name}»`}, {action: 'privilege', id: p[0], chevron: true})).join(''));
-  function privilege(id) {
+  function privilege(id, fromList = false) {
     const p = PRIVILEGES.find(x => x[0] === id);
     if (!p) return null;
     const need = R.LEVELS[p[6]], left = need.at - xp(), open = opened(p);
-    return {title: p[3], html: `<p class="p-lead">${p[5]}</p>${open ? '<p class="p-ok">Доступно на вашем уровне</p>' : bar(Math.round(xp() * 100 / need.at)) + `<p class="p-note">Ещё ${fmt(left)} XP до уровня «${need.name}»</p>`}<p class="p-note">${id === 'max' ? 'Действует на этом уровне.' : 'Услугу подключает банк.'}</p>${btn('close', 'Понятно', 'p-btn')}`};
+    return {title: p[3], html: `<p class="p-lead">${p[5]}</p>${open ? '<p class="p-ok">Доступно на вашем уровне</p>' : bar(Math.round(xp() * 100 / need.at)) + `<p class="p-note">Ещё ${fmt(left)} XP до уровня «${need.name}»</p>`}<p class="p-note">${id === 'max' ? 'Действует на этом уровне.' : 'Услугу подключает банк.'}</p>${fromList ? btn('sheetdone', 'К привилегиям', 'p-btn') : btn('close', 'Понятно', 'p-btn')}`};
   }
   function levelSheet() {
     const points = xp(), i = levelIndex(), nx = R.LEVELS[i + 1];

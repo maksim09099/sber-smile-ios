@@ -49,7 +49,7 @@
     { id: 'gos-mfc', name: 'МФЦ «Мои документы»', kind: 'gos', lat: 62.0300, lon: 129.7310, note: 'Госпошлины, штрафы и налоги — подтверждение улыбкой' },
     { id: 'gos-energy', name: 'Оплата электроэнергии', kind: 'gos', lat: 62.0249, lon: 129.7298, note: 'Электроэнергия — подтверждение улыбкой вместо СМС' },
     { id: 'gos-zhkh', name: 'Расчётный центр ЖКХ', kind: 'gos', lat: 62.0335, lon: 129.7262, note: 'Вода, отопление, ЖКХ — подтверждение улыбкой' },
-    { id: 'sber-office', name: 'Офис Сбера', kind: 'office', lat: 62.0282, lon: 129.7335, note: 'Быстрая поддержка и привилегии Smile Pay' },
+    { id: 'sber-office', name: 'Офис Сбера', kind: 'office', lat: 62.0282, lon: 129.7335, note: 'Быстрая поддержка и привилегии Сбер Улыбки' },
     { id: 'museum-mammoth', name: 'Музей мамонта', kind: 'museum', lat: 62.0185, lon: 129.7055, radius: 350 },
     { id: 'museum-art', name: 'Национальный художественный музей', kind: 'museum', lat: 62.0287, lon: 129.7298, radius: 250 },
     { id: 'museum-khomus', name: 'Музей хомуса народов мира', kind: 'museum', lat: 62.0284, lon: 129.7262, radius: 250 },

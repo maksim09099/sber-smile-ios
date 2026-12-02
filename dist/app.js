@@ -65,7 +65,7 @@
       desc: 'Во время обеда'
     }
   };
-  // Нижнее меню повторяет СберБанк Онлайн: Smile Pay — третья вкладка, а не отдельное приложение.
+  // Нижнее меню повторяет СберБанк Онлайн: Сбер Улыбка — третья вкладка, а не отдельное приложение.
   const tabs = [['sber','Главный','home'],['savings','Накопления','chart'],['smile','Улыбка','smile'],['payments','Платежи','arrow'],['history','История','clock']];
   // Сбер Улыбка — мини-приложение с нижним меню из макета Figma: Главная, Задания, Улыбка, Бейджи, Ещё.
   const smilePages = new Set(['home','quests','map','smilepay','collection','profile','ranking','streak','freeze','frozen','task','txs']);
@@ -319,6 +319,13 @@
     });
     return mapLib;
   }
+  // Подписи на карте — по-русски (в стиле карты они на двух языках).
+  function russianLabels() {
+    for (const l of bigMap?.getStyle()?.layers || []) {
+      const t = l.layout?.['text-field'];
+      if (l.type === 'symbol' && t && /name/.test(JSON.stringify(t))) bigMap.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ru'], ['get', 'name:nonlatin'], ['get', 'name']]);
+    }
+  }
   // Горизонтальные ленты на ноутбуке: колесо мыши и перетаскивание (пальцем на телефоне листается само).
   function sideScroll(el) {
     let from = null, moved = false;
@@ -374,6 +381,7 @@
     bigMap = new window.maplibregl.Map({container: el, style: STYLE[mapStyle], attributionControl: {compact: true}, maxPitch: 75,
       ...(bigCam || {center: [129.7300, 62.0298], zoom: 14.5, pitch: 60, bearing: -20})});
     // Подпись источников карты — свёрнутой кнопкой (i): убрать совсем нельзя по лицензии OpenStreetMap.
+    bigMap.on('style.load', russianLabels);
     bigMap.once('load', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
     addMapMarkers();
     el.closest('.p-mapx')?.classList.toggle('sat', mapStyle === 'satellite');
@@ -757,6 +765,7 @@
   function smileCheck(title, onSuccess, texts = {}, onRegister) {
     show(title, '<div id="face-login"></div>');
     modal.classList.add('registration-sheet');
+    sheetTrail = []; markBack();
     bioDone = () => { const done = onSuccess; bioDone = null; done({test: true}); };
     stopRegistration = window.mountFaceLogin($('#face-login'), {texts, onSuccess: () => { bioDone = null; onSuccess({test: false}); }, onRegister});
   }
@@ -767,6 +776,7 @@
   function registration(mode = 'setup') {
     show(mode === 'enter' ? 'Проверка биометрии' : 'Регистрация биометрии', '<div id="registration-preview"></div>');
     modal.classList.add('registration-sheet');
+    sheetTrail = []; markBack();
     const done = ({test = false} = {}) => {
       bioDone = null;
       state.facePractice = true;
@@ -786,7 +796,32 @@
     stopRegistration = window.mountRegistration($('#registration-preview'), official, () => done());
   }
   // title === null — заголовок внутри тела (экран «Успех оплаты»); cls — вид шторки.
+  // Шторка, открытая из другой шторки, помнит дорогу: стрелка возвращает на предыдущую, а не закрывает всё.
+  let sheetNow = null, sheetTrail = [];
+  const sheetKey = (title, body) => title ?? (/id="sheet-title"[^>]*>([^<]*)/.exec(body)?.[1] || '');
   function show(title, body, cls = '') {
+    const key = sheetKey(title, body), nested = modal.open && sheetNow && cls !== 'fx-success' && !['registration-sheet', 'fx-success'].some(c => modal.classList.contains(c));
+    if (!nested) sheetTrail = [];
+    else if (key !== sheetNow.key) {
+      const seen = sheetTrail.findIndex(x => x.key === key);
+      if (seen >= 0) sheetTrail.length = seen;  // уже были здесь — не накручиваем круг
+      else sheetTrail.push({...sheetNow, top: $('#sheet-body').scrollTop});
+    }
+    drawSheet(title, body, cls);
+  }
+  function markBack() {
+    $('.sheet-back').hidden = !sheetTrail.length;
+    modal.classList.toggle('has-back', !!sheetTrail.length);
+  }
+  function sheetBack() {
+    const p = sheetTrail.pop();
+    if (!p) return close();
+    drawSheet(p.title, p.body, p.cls);
+    $('#sheet-body').scrollTop = p.top;
+  }
+  function drawSheet(title, body, cls) {
+    sheetNow = {key: sheetKey(title, body), title, body, cls};
+    markBack();
     leaveRegistration();
     if (!modal.open) lastFocus = document.activeElement;
     modal.classList.toggle('fx-success', cls === 'fx-success');
@@ -796,11 +831,13 @@
     if (!modal.open) modal.showModal();
   }
   function close() {
+    sheetNow = null; sheetTrail = []; markBack();
     leaveRegistration();
     modal.close();
   }
   modal.addEventListener('close', () => {
     if (modal.open) return;
+    sheetNow = null; sheetTrail = []; markBack();
     leaveRegistration();
     modal.classList.remove('fx-success', 'fx-wait');
     payPartner = null;
@@ -912,6 +949,8 @@
       case 'map':
         nav(el.dataset.action);
         break;
+      case 'sheetback':
+      case 'sheetdone': sheetBack(); break;
       case 'close':
         close();
         break;
@@ -1081,7 +1120,7 @@
       case 'cbsave':
         if(cashbackDraft.length!==4)break;
         state.cashback={month:new Date(today()*DAY).toISOString().slice(0,7),cats:cashbackDraft};persist();close();render();notify('Категории кэшбэка сохранены');break;
-      case 'privilege':{const p=screens.privilege(id);if(p)show(p.title,p.html);break}
+      case 'privilege':{const p=screens.privilege(id,modal.open&&sheetNow?.key==='Привилегии');if(p)show(p.title,p.html);break}
       case 'partner': partnerSheet(id); break;
       case 'level':
         show('Мой уровень',screens.levelSheet());break;

@@ -364,6 +364,11 @@ html.fx-mode #sheet:not(.registration-sheet)>#sheet-body>#sheet-title{position:s
 html.fx-mode #sheet:not(.registration-sheet) #sheet-body>:first-child:not(#sheet-title){margin-top:24px}
 html.fx-mode #sheet:not(.registration-sheet) .close{top:14px;right:12px;z-index:3;width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);color:var(--ink)}
 html.fx-mode #sheet:not(.registration-sheet)::before{display:none}
+.sheet-back{position:absolute;top:14px;left:12px;z-index:3;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--soft);color:var(--ink);cursor:pointer}
+.sheet-back[hidden],.registration-sheet .sheet-back,.fx-success .sheet-back{display:none}
+.sheet-back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html.fx-mode #sheet.has-back:not(.registration-sheet)>#sheet-body>#sheet-title,html #sheet.has-back:not(.registration-sheet)>#sheet-body>#sheet-title{padding-left:64px}
+html.fx-mode #sheet.has-back:not(.registration-sheet) #sheet-body>:first-child:not(#sheet-title){margin-top:62px}
 #sheet::backdrop{background:rgba(15,25,19,.5);backdrop-filter:none;-webkit-backdrop-filter:none}
 html.fx-mode #sheet:not(.registration-sheet) #sheet-title{font:700 22px/28px var(--p-font);letter-spacing:-.3px}
 html.fx-mode #sheet:not(.registration-sheet) :is(.p-wait,.p-badgesheet,.o-copy) #sheet-title{margin:0;padding:0;text-align:center}
