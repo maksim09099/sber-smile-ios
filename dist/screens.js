@@ -374,10 +374,12 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     const lb = state().lb, api = window.smileApi, me = lb?.me;
     if (!api?.session || !lb) return page('Рейтинг Якутска', `<p class="p-lead">${api?.online ? (api.session ? 'Загружаем рейтинг…' : 'Войдите по номеру — и вы появитесь в рейтинге.') : 'Рейтинг появится, когда вернётся связь с сервером.'}</p>${api?.online && !api.session ? btn('serverlogin', 'Войти по номеру', 'p-btn') : ''}`, {back: true});
     const left = Math.max(0, Math.ceil((lb.endsAt - Date.now()) / 864e5));
+    const citizen = opened(PRIVILEGES.find(p => p[0] === 'citizen'));
     const under = me ? `<div class="p-rank-me"><b>${me.rank}</b><span><strong>Ваше место</strong><small>${me.smiles} ${plural(me.smiles, 'улыбка', 'улыбки', 'улыбок')} за 7 дней</small></span><em>${me.rank <= 3 ? `Приз: +${lb.prizes[me.rank - 1].xp} XP` : `До топ-3: ${lb.toTop3}`}</em></div>` : '';
     return page('Рейтинг Якутска', `<div class="p-prizes">${lb.prizes.map((p, i) => `<div class="s${i + 1}"><b>${i + 1}</b><strong>+${p.xp} XP</strong><small>${p.freeze ? 'и заморозка' : 'приз недели'}</small></div>`).join('')}</div>
       <p class="p-note">До конца недели ${left} ${dayWord(left)}. Считаются оплаты, прошедшие антифрод.</p>
       <div class="p-table">${lb.top.map(r => `<div class="${r.me ? 'me' : ''}"><b>${r.rank}</b><span><strong>${escapeHTML(r.name)}${r.me ? ' · вы' : ''}</strong><small>серия ${r.streak} ${dayWord(r.streak)}${r.demo ? ' · демо' : ''}</small></span><em>${r.smiles}</em></div>`).join('')}</div>
+      ${list(prow({tone: citizen ? 'green' : 'miss', icon: citizen ? 'shield' : 'lock', title: 'Надёжный гражданин', sub: citizen ? 'Статус получен' : 'Уровень «Айсберг» или серия 14 дней'}, {action: 'privilege', id: 'citizen', chevron: true}))}
       ${pbtn('pay', 'Оплатить улыбкой')}`, {back: true, under, cls: 'p-rank'});
   }
 
