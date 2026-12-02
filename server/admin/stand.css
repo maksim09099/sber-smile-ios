@@ -1,0 +1,50 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #E7EFE9; color: #17231C; font: 16px/1.4 -apple-system, "SF Pro Text", Inter, "Segoe UI", Roboto, sans-serif; }
+.back { position: fixed; z-index: 3; left: 20px; top: 16px; padding: 8px 12px; border-radius: 10px; color: #0E5C22; text-decoration: none; font-size: 14px; }
+.back:hover { background: #D8E6DB; }
+.login { position: fixed; z-index: 3; top: 12px; left: 50%; margin: 0; padding: 10px 16px; border-radius: 10px; background: #FFF3CF; color: #5C4A16; transform: translateX(-50%); }
+.login a { color: #0E5C22; font-weight: 600; }
+.stage { position: relative; display: grid; place-items: center; height: 100%; }
+.device { position: relative; width: 390px; height: min(844px, calc(100dvh - 40px)); padding: 11px; border-radius: 54px; background: #0F1613; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.device iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 44px; background: #fff; }
+.island { position: absolute; top: 22px; left: 50%; width: 118px; height: 34px; margin-left: -59px; border-radius: 20px; background: #000; pointer-events: none; }
+.time { position: absolute; top: 29px; left: 46px; color: #000; font-weight: 600; font-size: 15px; line-height: 20px; pointer-events: none; mix-blend-mode: difference; filter: invert(1); }
+
+/* Терминал: спрятан, пока на телефоне не нажали «Оплатить улыбкой» */
+.pos { position: absolute; left: 50%; top: 50%; width: 320px; margin: -270px 0 0 30px; padding: 16px 16px 18px; border-radius: 34px; background: #1E2A24; opacity: 0; transform: translateX(60px); transition: opacity .3s, transform .45s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.paying .pos { opacity: 1; transform: none; pointer-events: auto; }
+.paying .device { transform: translateX(-210px); }
+.cam { display: block; width: 16px; height: 16px; margin: 0 auto 12px; border: 4px solid #3C4D44; border-radius: 50%; background: #0A0F0C; }
+.pos[data-state=scan] .cam { border-color: #21A038; }
+.screen { min-height: 420px; padding: 18px; border-radius: 20px; background: #fff; }
+.screen header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.screen header span { padding: 2px 10px; border-radius: 8px; background: #FFF3CF; color: #8A5A00; font-size: 13px; font-weight: 600; }
+.screen > :not(header) { display: none; }
+[data-state=ready] .s-ready { display: block; }
+[data-state=scan] .s-scan, [data-state=paid] .s-paid, [data-state=error] .s-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 340px; text-align: center; }
+label { display: block; margin: 10px 0 5px; color: #4F6157; font-size: 14px; }
+select, input { width: 100%; border: 1.5px solid #C3D3C8; border-radius: 12px; background: #fff; color: inherit; font: inherit; }
+select { padding: 11px 10px; }
+input { padding: 8px 12px; font-size: 36px; font-weight: 700; letter-spacing: -.5px; }
+button { border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 18px; }
+.presets button { padding: 9px 0; background: #E9F6EB; color: #0E5C22; }
+.go { width: 100%; min-height: 56px; padding: 12px; background: #178230; color: #fff; font-size: 17px; }
+.go:hover { background: #0E5C22; }
+:focus-visible { outline: 2px solid #178230; outline-offset: 2px; }
+.screen svg { width: 150px; height: 150px; fill: none; stroke: #17231C; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.screen .track { stroke: #DDE8DF; }
+.screen .run { stroke: #21A038; stroke-dasharray: 327; stroke-dashoffset: 327; transform: rotate(-90deg); transform-origin: 60px 60px; }
+[data-state=scan] .run { animation: run 1.5s linear forwards; }
+@keyframes run { to { stroke-dashoffset: 0; } }
+.screen .disc { fill: #21A038; stroke: none; }
+.s-paid path { stroke: #fff; stroke-width: 9; }
+.s-scan strong, .s-paid strong, .s-error strong { font-size: 26px; line-height: 32px; }
+.sum-text { font-size: 20px; font-weight: 600; }
+.s-paid small, #error { color: #4F6157; font-size: 15px; }
+.slot { display: block; width: 150px; height: 6px; margin: 16px auto 0; border-radius: 3px; background: #3C4D44; }
+/* Узкое окно: терминал поверх телефона снизу */
+@media (max-width: 860px) { .pos { left: 50%; top: auto; bottom: 16px; margin: 0 0 0 -160px; } .paying .device { transform: none; } }
+@media (max-height: 620px) { .pos { top: 20px; margin-top: 0; } .screen { min-height: 360px; } }
+@media (prefers-reduced-motion: reduce) { .device, .pos { transition: none; } [data-state=scan] .run { animation: none; stroke-dashoffset: 0; } }

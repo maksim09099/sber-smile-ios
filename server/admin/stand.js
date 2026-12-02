@@ -1,0 +1,68 @@
+/* Стенд для показа: телефон и терминал рядом. Терминал появляется, когда на телефоне ждут оплату,
+ * и проводит её через админ-панель (сервер: антифрод, кэшбэк, рейтинг). Само приложение терминала не содержит. */
+'use strict';
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), pos = $('#pos'), phone = $('#phone');
+const fmt = n => new Intl.NumberFormat('ru-RU').format(n);
+let watched = null, waiting = null, payId = '', observer = null;
+
+const setState = s => { pos.dataset.state = s; };
+const state = () => pos.dataset.state;
+function showTerminal(on) { stage.classList.toggle('paying', on); pos.inert = !on; }
+
+async function api(method, path, body) {
+  const res = await fetch('/api/admin' + path, { method, headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: body ? JSON.stringify(body) : undefined });
+  const r = await res.json().catch(() => ({}));
+  if (res.status === 401) $('#login').hidden = false;
+  if (!res.ok) throw new Error(res.status === 401 ? 'Войдите в админ-панель' : r.message || 'Ошибка сервера');
+  return r;
+}
+// Чей телефон на стенде — аккаунт, который вошёл в приложение.
+function userId() {
+  try { return JSON.parse(phone.contentWindow.localStorage.getItem('polarx.smile.session')).user.id; } catch { return null; }
+}
+
+// Следим за шторкой приложения: ждут оплату → терминал, закрыли → прячем.
+function sync() {
+  const wait = watched.open ? watched.querySelector('.p-wait.wait') : null, result = watched.open && watched.querySelector('.p-result');
+  if (wait && wait !== waiting && state() !== 'scan') {
+    waiting = wait;
+    payId = 't' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');  // один id на все повторы
+    if (wait.dataset.partner) $('#place').value = wait.dataset.partner;
+    if (!$('#place').value) $('#place').selectedIndex = 0;
+    setState('ready');
+  }
+  if (!wait) waiting = null;
+  showTerminal(!!wait || state() === 'scan' || (state() === 'paid' && !!result));
+}
+function attach() {
+  observer?.disconnect();
+  watched = phone.contentDocument?.querySelector('#sheet');
+  if (!watched) return;
+  observer = new MutationObserver(sync);
+  observer.observe(watched, { attributes: true, attributeFilter: ['open', 'class'], childList: true, subtree: true });
+  sync();
+}
+phone.addEventListener('load', attach);
+
+async function pay() {
+  const amount = Number($('#sum').value), id = userId();
+  if (!Number.isInteger(amount) || amount < 1 || !id || !['ready', 'error'].includes(state())) return;
+  document.querySelectorAll('.sum-text').forEach(e => { e.textContent = fmt(amount) + ' ₽'; });
+  setState('scan');
+  await new Promise(r => setTimeout(r, 1500));
+  try {
+    await api('POST', `/users/${id}/payments`, { terminalId: $('#place').value, amount, id: payId });
+    setState('paid');
+  } catch (err) { $('#error').textContent = err.message; setState('error'); }
+  sync();
+}
+$('#pay').addEventListener('submit', e => { e.preventDefault(); pay(); });
+$('#retry').addEventListener('click', pay);
+document.querySelector('.presets').addEventListener('click', e => { if (e.target.dataset.sum) $('#sum').value = e.target.dataset.sum; });
+
+api('GET', '/overview').then(d => {
+  $('#place').innerHTML = '';
+  for (const t of d.terminals.filter(x => !x.id.startsWith('gos-'))) $('#place').add(new Option(t.name, t.id));
+}).catch(() => {});
+if (phone.contentDocument?.readyState === 'complete') attach();

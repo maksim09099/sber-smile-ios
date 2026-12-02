@@ -260,7 +260,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   function payWait({status, partner}) {
     const p = partner && catalog.partners.find(x => x.id === partner);
     const text = {wait: ['Ждём оплату', 'На кассе выберите оплату улыбкой и посмотрите в камеру терминала.'], offline: ['Нет связи с сервером', 'Оплата на кассе пройдёт как обычно. Результат появится, когда вернётся связь.'], login: ['Нужен вход', 'Войдите по номеру, чтобы оплаты засчитывались.']}[status];
-    return `<section class="p-wait ${status}">${mascot()}
+    return `<section class="p-wait ${status}"${p ? ` data-partner="${p.id}"` : ''}>${mascot()}
       <h2 id="sheet-title">Посмотрите в терминал</h2><p>${text[1]}</p>
       ${p ? `<div class="p-wait-at"><strong>${escapeHTML(p.name)}</strong><span>кэшбэк ${fmtRate(partnerRate(p))}%</span></div>` : ''}
       <span class="p-live" role="status"><i></i>${text[0]}</span>

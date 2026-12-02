@@ -245,6 +245,10 @@ test('вход в админ-панель: сессия в cookie HttpOnly, не
   assert.equal((await call('GET', '/api/admin/overview', null, null, { Cookie })).status, 401);
   const page = await fetch(base + '/admin');
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  const stand = await fetch(base + '/admin/stand');
+  assert.equal(stand.status, 200);
+  assert.match(stand.headers.get('content-security-policy'), /frame-src 'self'/);
+  assert.ok(!/polarx|X-Admin-Token|test-admin-token/.test(await stand.text()), 'на странице стенда нет ключей');
 });
 
 test('в админ-панели номера скрыты, обычный токен пользователя не подходит', async () => {

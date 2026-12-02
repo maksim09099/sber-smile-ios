@@ -26,7 +26,9 @@ header { position: sticky; top: 0; z-index: 2; display: flex; align-items: cente
 header b { font-size: 17px; color: var(--green-d); }
 .env { padding: 3px 10px; border-radius: 8px; background: #fff4cc; color: var(--amber); font-size: 13px; }
 nav { display: flex; gap: 4px; margin-left: auto; }
-nav button { background: none; color: var(--muted); }
+nav button, nav a { background: none; color: var(--muted); }
+nav a { padding: 9px 14px; border-radius: 10px; font-weight: 600; font-size: 14px; line-height: 20px; text-decoration: none; }
+nav a:hover { background: var(--soft); }
 nav button:hover { background: var(--soft); }
 nav button.on { background: var(--soft); color: var(--ink); }
 section { padding: 0 24px 48px; }

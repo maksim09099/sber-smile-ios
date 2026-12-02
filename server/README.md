@@ -4,7 +4,7 @@ Node.js без внешних зависимостей: `node:http`, `node:sqlit
 
 ```bash
 npm start            # http://localhost:8000, админ-панель — /admin, ключ в server/data/admin-token.txt
-npm test             # 55 тестов: сервер, админ-панель, push, антифрод, награды, вход по улыбке
+npm test             # 56 тестов: сервер, админ-панель, push, антифрод, награды, вход по улыбке
 ```
 
 ## Архитектура (MVC)
@@ -20,7 +20,7 @@ server/
   services/           бизнес-логика: payments (приём оплаты), antifraud, progress, leaderboard, reminders, notifier (каналы),
                       push (Web Push, RFC 8291/8292), apns (iOS), nearby и geo («рядом»), admin-auth, demo
   http/kit.js         HTTP-слой: тело запроса, IP, CORS, ограничение частоты, маршрутизатор
-  admin/              админ-панель: отдельная страница со своей политикой безопасности (CSP)
+  admin/              админ-панель и стенд (/admin/stand: телефон и терминал рядом) со своей политикой безопасности (CSP)
 ```
 
 Запрос проходит так: `app.js` (CORS, лимиты, сессия) → контроллер → сервис (антифрод, рейтинг) → модель (SQL) → представление (JSON).

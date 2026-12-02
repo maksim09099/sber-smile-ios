@@ -79,10 +79,11 @@ function createApp(options = {}) {
   function serveStatic(req, res, url) {
     let rel = decodeURIComponent(url.pathname);
     // Админ-панель — отдельные файлы вне приложения, со строгой политикой безопасности.
-    const panel = { '/admin': 'index.html', '/admin/': 'index.html', '/admin/admin.css': 'admin.css', '/admin/admin.js': 'admin.js' }[rel];
+    const panel = { '/admin': 'index.html', '/admin/': 'index.html', '/admin/admin.css': 'admin.css', '/admin/admin.js': 'admin.js',
+      '/admin/stand': 'stand.html', '/admin/stand.css': 'stand.css', '/admin/stand.js': 'stand.js' }[rel];
     if (panel) {
       res.setHeader('X-Frame-Options', 'DENY');
-      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(panel)], 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
       return res.end(fs.readFileSync(path.join(__dirname, 'admin', panel)));
     }

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Стенд · Сбер Улыбка</title>
+  <link rel="stylesheet" href="/admin/stand.css">
+</head>
+<body>
+  <a class="back" href="/admin">Админ-панель</a>
+  <p class="login" id="login" hidden>Терминал работает после входа. <a href="/admin">Войти в админ-панель</a></p>
+  <main class="stage" id="stage">
+    <div class="device">
+      <iframe id="phone" title="Сбер Улыбка" src="/?embed=1#sber" allow="camera; microphone; geolocation"></iframe>
+      <span class="island" aria-hidden="true"></span>
+      <span class="time" aria-hidden="true">9:41</span>
+    </div>
+    <section class="pos" id="pos" data-state="ready" aria-label="Терминал на кассе" aria-live="polite" inert>
+      <span class="cam" aria-hidden="true"></span>
+      <div class="screen">
+        <header><b>Касса</b><span>Тест</span></header>
+        <form class="s-ready" id="pay">
+          <label for="place">Точка</label>
+          <select id="place"></select>
+          <label for="sum">К оплате, ₽</label>
+          <input id="sum" type="number" min="1" max="1000000" step="1" value="320" inputmode="numeric" required>
+          <div class="presets"><button type="button" data-sum="50">50</button><button type="button" data-sum="320">320</button><button type="button" data-sum="1250">1250</button></div>
+          <button class="go">Посмотреть в камеру</button>
+        </form>
+        <div class="s-scan">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="run" cx="60" cy="60" r="52"/><path d="M46 52h.1M74 52h.1M44 70q16 16 32 0"/></svg>
+          <strong>Узнаю…</strong><span class="sum-text"></span>
+        </div>
+        <div class="s-paid">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="disc" cx="60" cy="60" r="52"/><path d="m38 62 15 15 30-32"/></svg>
+          <strong>Оплачено</strong><span class="sum-text"></span><small>Результат на телефоне</small>
+        </div>
+        <div class="s-error">
+          <strong>Не получилось</strong><span id="error"></span>
+          <button type="button" class="go" id="retry">Повторить</button>
+        </div>
+      </div>
+      <span class="slot" aria-hidden="true"></span>
+    </section>
+  </main>
+  <script src="/admin/stand.js"></script>
+</body>
+</html>
