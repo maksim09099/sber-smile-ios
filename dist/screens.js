@@ -408,7 +408,11 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   }
 
   /* ================= Новый дизайн (Figma «СБЕР POLAR X», страница «прототипы», кадры 85, 2–13) ================= */
-  const mascot = (cls = '') => `<svg class="p-mascot ${cls}" viewBox="0 0 80 48" aria-hidden="true"><path d="M14 10l14 8-14 8" /><path d="M66 14l-12 6" /><path d="M24 34q16 12 32 0" /></svg>`;
+  // Иллюстрации дизайнера (Figma «работаем»): маскот Улыбки, лёд, «серия под защитой», стикеры бейджей.
+  const art = (file, cls = '', alt = '') => `<img class="p-art ${cls}" src="art/${file}" alt="${alt}"${alt ? '' : ' aria-hidden="true"'} draggable="false">`;
+  const mascot = (cls = '') => art('mascot-pay.svg', 'p-mascot ' + cls);
+  const STICKER = {'Первооткрыватель': 'pioneer', 'Молния': 'bolt', 'Кофеман': 'coffee', 'Город улыбается': 'podium', 'Искра': 'sparkle', 'Северное сияние': 'party'};
+  const badgeArt = (name, cls = '') => art(`badge-${STICKER[name] || 'sparkle'}.webp`, 'p-sticker ' + cls);
   const logo = () => `<div class="p-logo">${ic('face', 'p-logo-ic')}<span>сбер улыбка</span></div>`;
   const pbtn = (action, label, extra = '') => btn(action, label, 'p-btn', extra);
   const pcard = (inner, cls = '') => `<div class="p-card ${cls}">${inner}</div>`;
@@ -542,7 +546,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
         <small>Лёд защитит серию, если пропустишь день</small>
       </div>
       <h3 class="p-h3">Награда за 7 дней</h3>
-      ${pcard(`${asterisk('#000000', 'p-ast')}<span><strong>«Молния»</strong><small>За неделю улыбок подряд</small></span>`, 'p-reward')}
+      ${pcard(`${badgeArt('Молния', 'p-ast')}<span><strong>«Молния»</strong><small>За неделю улыбок подряд</small></span>`, 'p-reward')}
       <a class="p-btn" href="#freeze">Заморозить серию</a>
     </section>`;
   }
@@ -563,7 +567,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       <h1 class="p-title">Твои бейджи</h1>
       <span class="p-tag green">Уровень ${levelIndex() + 1}</span>
       <h3 class="p-h3">Коллекция достижений</h3>
-      <div class="p-badges">${items.map(([t, on, sub], k) => btn('badgeinfo', `${asterisk('#000000', 'p-ast')}<strong>${t}</strong><small>${sub}</small>`, 'p-badge' + (on ? ' on' : ''), `data-id="${k}"`)).join('')}</div>
+      <div class="p-badges">${items.map(([t, on, sub], k) => btn('badgeinfo', `${badgeArt(t)}<strong>${t}</strong><small>${sub}</small>`, 'p-badge' + (on ? ' on' : ''), `data-id="${k}"`)).join('')}</div>
       <h3 class="p-h3">Последние награды</h3>
       ${L.length ? L.map(e => prow({tone: 'green', icon: e.icon, title: e.title, sub: e.sub, val: `+${e.xp} XP`})).join('') : '<p class="p-note">Оплатите покупку улыбкой — здесь появится первая награда.</p>'}
     </section>`;
@@ -605,7 +609,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     const reason = frozen ? 'Серия уже под защитой.' : !fz ? 'Заморозки закончились: новая — за серию 7 и 14 дней.' : '';
     return `<section class="p-screen">
       ${back()}
-      <div class="p-teal">${mascot()}</div>
+      <div class="p-hero">${art('mascot-ice.svg', '', 'Кубик льда со щитом')}</div>
       <h1 class="p-title p-center">Сохрани свою серию</h1>
       <p class="p-text p-center">Есть планы на завтра? Используй лёд, чтобы сохранить прогресс на один день. Доступно: ${fz} ${plural(fz, 'заморозка', 'заморозки', 'заморозок')}.</p>
       <span class="p-pill-soft">${reason || 'Защита на один день'}</span>
@@ -617,7 +621,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     const fz = freezesLeft();
     return `<section class="p-screen">
       <h1 class="p-title">Серия под защитой</h1>
-      <div class="p-teal p-teal-wide">${mascot()}<strong>1 день без потери серии</strong></div>
+      <div class="p-hero p-hero-wide">${art('mascot-frozen.webp', '', 'Улыбка в пледе с чаем: серия под защитой')}</div>
       <h3 class="p-h3">Твой прогресс останется с тобой</h3>
       <p class="p-text">Заморозка активна на следующий день. Не забудь вернуться и улыбнуться снова.</p>
       <span class="p-pill-soft">Осталось заморозок: ${fz}</span>

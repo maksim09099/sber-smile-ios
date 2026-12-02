@@ -115,8 +115,10 @@ div.p-row{cursor:default}
 .fx-app .p-habit p{margin:6px 0 0;color:#46524B;font:400 13px/18px var(--p-font)}
 
 /* 5 Оплата улыбкой */
-.p-bigface{align-self:center;display:grid;place-items:center;width:200px;height:200px;margin-top:26px;border:0;border-radius:50%;background:var(--p-green);cursor:pointer;animation:p-breathe 3.2s ease-in-out infinite}
-.p-mascot{width:76px;height:46px;fill:none;stroke:#000;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.p-bigface{align-self:center;display:grid;place-items:center;width:256px;height:200px;margin-top:22px;padding:0;border:0;border-radius:32px;background:none;cursor:pointer;animation:p-breathe 3.2s ease-in-out infinite}
+.p-bigface:focus-visible{outline:3px solid var(--p-green);outline-offset:4px}
+.p-art{display:block;max-width:100%;height:auto;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.p-bigface .p-mascot{width:256px;height:auto}
 .fx-app .p-steps{margin:0;padding-left:20px;color:#3D4641;font:400 14px/22px var(--p-font)}
 .p-map{position:relative;z-index:0;height:200px;margin-bottom:10px;border-radius:18px;overflow:hidden;background:#E4EEE4}
 
@@ -147,16 +149,19 @@ div.p-row{cursor:default}
 .p-reward{display:flex;align-items:center;gap:16px}
 html #sheet .p-reward strong{display:block;font:600 16px/20px var(--p-font)}
 html #sheet .p-reward small{color:var(--p-grey);font:400 12px/16px var(--p-font)}
-.p-ast{width:46px;height:46px;flex:none}
+.p-ast{width:56px;height:56px;flex:none;object-fit:contain}
+.p-reward strong{display:block;font:600 16px/20px var(--p-font)}
+.p-reward small{display:block;color:var(--p-grey);font:400 12px/16px var(--p-font)}
 
 /* 8 Твои бейджи */
 .p-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.p-badge{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:132px;padding:16px;border:0;border-radius:20px;background:#fff;color:#000;text-align:left;font-family:var(--p-font);cursor:pointer}
-.p-badge.on{background:var(--p-green)}
-.p-badge:not(.on) .p-ast{opacity:.25}
+.p-badge{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:150px;padding:12px 14px 14px;border:0;border-radius:24px;background:#fff;color:#000;text-align:left;font-family:var(--p-font);cursor:pointer}
+.p-badge .p-sticker{align-self:center;width:84px;height:80px;object-fit:contain;transition:filter .2s,opacity .2s}
+.p-badge.on{box-shadow:inset 0 0 0 2px var(--p-green)}
+.p-badge:not(.on) .p-sticker{filter:grayscale(1);opacity:.35}
 .p-badge strong{margin-top:auto;font:600 14px/18px var(--p-font)}
 .p-badge small{color:var(--p-grey);font:400 11px/14px var(--p-font)}
-.p-badge.on small{color:#145C2E}
+.p-badge.on small{color:#1B7A3D}
 
 /* 9 Профиль */
 .p-user{display:flex;align-items:center;gap:14px;margin:18px 0 16px}
@@ -166,6 +171,9 @@ html #sheet .p-reward small{color:var(--p-grey);font:400 12px/16px var(--p-font)
 
 /* 11–12 Заморозка */
 .p-teal{display:grid;place-items:center;align-self:center;width:200px;height:140px;margin-top:28px;border-radius:24px;background:var(--p-teal)}
+.p-hero{align-self:center;width:min(100%,320px);margin:18px 0 6px}
+.p-hero .p-art{width:100%}
+.p-hero-wide{width:100%;margin:8px 0 4px}
 .p-teal-wide{width:100%;height:170px;align-content:center;gap:14px}
 .p-teal-wide strong{font:600 15px/20px var(--p-font)}
 

@@ -1,10 +1,11 @@
 /* Service Worker: прототип открывается и без сети (например, на защите с плохим Wi-Fi).
  * Стратегия «сначала сеть»: онлайн всегда свежие файлы, офлайн — последняя сохранённая версия.
  * Запросы к /api не кэшируются. */
-const CACHE = 'smilepay-v6';
+const CACHE = 'smilepay-v7';
 const CORE = ['./', 'index.html', 'style.css', 'smile.css', 'bank.css', 'figma.css', 'polar.css', 'leaflet.css', 'leaflet.js', 'maplibre-gl.css', 'maplibre-gl.js', 'streets.js',
   'pose-engine.js', 'face-login.js', 'registration.js', 'offers.js', 'features.js', 'api.js', 'screens.js', 'bank.js', 'app.js',
-  'inter.woff', 'rubik.woff', 'biometric-face.webp', 'onboarding-money.webp', 'fonts/onest-cyrillic-400-normal.woff2', 'fonts/onest-cyrillic-500-normal.woff2', 'fonts/onest-cyrillic-700-normal.woff2', 'fonts/onest-latin-400-normal.woff2', 'fonts/onest-latin-500-normal.woff2', 'fonts/onest-latin-700-normal.woff2', 'iney.webp', 'manifest.webmanifest', 'icons/icon-192.png'];
+  'inter.woff', 'rubik.woff', 'biometric-face.webp', 'onboarding-money.webp', 'fonts/onest-cyrillic-400-normal.woff2', 'fonts/onest-cyrillic-500-normal.woff2', 'fonts/onest-cyrillic-700-normal.woff2', 'fonts/onest-latin-400-normal.woff2', 'fonts/onest-latin-500-normal.woff2', 'fonts/onest-latin-700-normal.woff2', 'iney.webp', 'manifest.webmanifest', 'icons/icon-192.png',
+  'art/mascot-pay.svg', 'art/mascot-ice.svg', 'art/mascot-frozen.webp', 'art/badge-pioneer.webp', 'art/badge-bolt.webp', 'art/badge-coffee.webp', 'art/badge-podium.webp', 'art/badge-sparkle.webp', 'art/badge-party.webp'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
