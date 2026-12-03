@@ -226,7 +226,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     const weekList = list(taskRow('weekly') +
       prow({tone: 'green', icon: 'target', title: 'Личная цель', sub: s.goal ? `${goalDays()} из ${s.goal.target} дн.${goalDone() ? ' · выполнена' : ''}` : 'Выберите привычную покупку', val: '+150 XP'}, {action: 'goal'}) +
       prow({tone: 'pink', icon: 'people', title: 'Вместе теплее', sub: 'Заплатите улыбкой вместе с другом', val: '+100 XP'}, {action: 'duo'}) +
-      prow({tone: 'blue', icon: 'game', title: 'Северные пары', sub: 'Мини-игра после трёх дней оплат', val: '+50 XP'}, {action: 'gameinfo'}));
+      prow({tone: 'blue', icon: s.gamesWon ? 'check' : 'game', title: 'Северные пары', sub: s.gamesWon ? 'Выполнено · можно сыграть ещё' : 'Мини-игра после трёх дней оплат', val: '+50 XP'}, {action: 'gameinfo', cls: s.gamesWon ? 'done' : ''}));
     return page('Задания', `${nextCard()}${mode === 'today' ? todayList : weekList}
       ${h3('Кэшбэк месяца')}${list(prow({tone: 'orange', icon: 'percent', title: '4 категории на выбор', sub: escapeHTML(chosen.join(', ')), val: ''}, {action: 'cashback', chevron: true}))}`, {under: seg});
   }

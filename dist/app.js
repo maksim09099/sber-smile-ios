@@ -906,7 +906,7 @@
         star: 'Звезда'
       },
       won = game.matched.length === 6;
-    show('Северные пары', `<p class="muted">${won ? 'Все три пары собраны. Достижение «Звездочёт» открыто!' : 'Открывай по две карточки и запоминай символы.'}</p><div class="gameboard">${game.deck.map((x, i) => {
+    show('Северные пары', `<p class="muted">${won ? (game.first ? 'Все три пары собраны. +50 XP начислено.' : 'Все три пары собраны. +50 XP даются за первую победу — они уже у вас.') : 'Открывай по две карточки и запоминай символы.'}</p><div class="gameboard">${game.deck.map((x, i) => {
       const m = game.matched.includes(i),
         o = game.open.includes(i) || m;
       return btn('flip', o ? icon(x) : '✧', m ? 'matched' : o ? 'revealed' : '', `data-id="${i}" aria-label="Карточка ${i + 1}, ${o ? names[x] : 'закрыта'}" ${m || o || game.locked ? 'disabled' : ''}`);
@@ -922,6 +922,7 @@
         current.matched.push(a, b);
         current.open = [];
         if (current.matched.length === 6) {
+          current.first = !state.gamesWon;
           state.gamesWon++;
           state.gameDay = today();
           persist();
