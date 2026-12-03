@@ -82,7 +82,7 @@ function createApp(options = {}) {
     let rel = decodeURIComponent(url.pathname);
     // Админ-панель — отдельные файлы вне приложения, со строгой политикой безопасности.
     const panel = { '/admin': 'index.html', '/admin/': 'index.html', '/admin/admin.css': 'admin.css', '/admin/admin.js': 'admin.js',
-      '/admin/stand': 'stand.html', '/admin/stand.css': 'stand.css', '/admin/stand.js': 'stand.js' }[rel];
+      '/admin/metrics.js': 'metrics.js', '/admin/stand': 'stand.html', '/admin/stand.css': 'stand.css', '/admin/stand.js': 'stand.js' }[rel];
     if (panel) {
       res.setHeader('X-Frame-Options', 'DENY');
       res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");

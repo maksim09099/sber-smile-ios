@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Админ-панель · Сбер Улыбка</title>
+  <link rel="icon" href="/icons/icon-192.png">
   <link rel="stylesheet" href="/admin/admin.css">
 </head>
 <body>
@@ -25,6 +26,7 @@
       <b>Сбер Улыбка</b><span class="env">Тестовая среда · деньги не списываются</span>
       <nav id="views">
         <button data-view="control" class="on">Управление</button>
+        <button data-view="metrics">Метрики</button>
         <button data-view="data">Данные</button>
         <button data-view="audit">Журнал</button>
       <a href="/admin/stand">Стенд с терминалом</a>
@@ -46,9 +48,37 @@
       <h2>Уведомления</h2><div class="tbl" id="t-note"></div>
       <h2>Сессии</h2><div class="tbl" id="t-sess"></div>
     </section>
+    <section data-page="metrics" class="metrics" hidden>
+      <div class="m-bar">
+        <div class="m-seg" role="group" aria-label="Период"><button data-days="7">7 дней</button><button data-days="30" class="on">30 дней</button><button data-days="90">90 дней</button></div>
+        <span id="m-demo"></span>
+        <label class="m-check" hidden><input type="checkbox" id="m-real"> Только настоящие</label>
+        <button class="ghost" id="m-seed" hidden>Заполнить демо-данными</button>
+        <button class="ghost" id="m-clear" hidden>Убрать демо-данные</button>
+        <small class="m-live" id="m-live" role="status"></small>
+      </div>
+      <div class="m-tiles" id="m-tiles"></div>
+      <div class="m-grid">
+        <article class="m-card"><h3>Активные пользователи</h3><p>Разные люди, которые открыли приложение или заплатили улыбкой</p><div class="m-chart" id="c-active"></div></article>
+        <article class="m-card"><h3>DAU/MAU по дням</h3><p>Какая доля месячной аудитории заходит каждый день</p><div class="m-chart" id="c-stick"></div></article>
+        <article class="m-card"><h3>Оплаты улыбкой по дням</h3><p>Без возвратов. Наведите на столбец — сумма и кэшбэк</p><div class="m-chart" id="c-pay"></div></article>
+        <article class="m-card"><h3>Новые пользователи по дням</h3><p>Первый вход в мини-приложение</p><div class="m-chart" id="c-new"></div></article>
+        <article class="m-card"><h3>Удержание</h3><p>Доля новых, кто вернулся ровно через N дней</p><div class="m-chart" id="c-ret"></div></article>
+        <article class="m-card"><h3>Когорты по неделям</h3><p>Доля людей недели прихода, активных в каждую следующую неделю</p><div class="m-chart tbl" id="c-coh"></div></article>
+        <article class="m-card"><h3>Воронка</h3><p>От входа до привычки платить улыбкой — по порядку шагов</p><div id="c-funnel"></div></article>
+        <article class="m-card"><h3>Категории и партнёры</h3><p>Доли оплат по категориям и топ-5 партнёров за период</p><div id="c-partners"></div></article>
+      </div>
+      <details class="m-more"><summary>Все дни таблицей</summary><div class="tbl" id="m-days"></div></details>
+      <div class="m-foot">
+        <div><h3>Как считаем</h3><dl id="m-defs"></dl></div>
+        <div><h3>Grafana</h3><p>Те же метрики в формате Prometheus:</p><code id="m-grafana"></code>
+          <p>Заголовок <code>Authorization: Bearer &lt;ключ админки&gt;</code>. В Grafana — источник Prometheus, в нём этот адрес. Метрики: <code>smile_dau</code>, <code>smile_mau</code>, <code>smile_stickiness_ratio</code>, <code>smile_retention_ratio</code>, <code>smile_funnel_users</code> и другие.</p></div>
+      </div>
+    </section>
     <section data-page="audit" hidden><h2>Журнал действий</h2><div class="tbl" id="t-audit"></div></section>
   </div>
   <div id="toast" role="status"></div>
   <script src="/admin/admin.js"></script>
+  <script src="/admin/metrics.js"></script>
 </body>
 </html>
