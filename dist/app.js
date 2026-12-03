@@ -372,6 +372,26 @@
       return new window.maplibregl.Marker({element: el, anchor: 'bottom'}).setLngLat([p.lon, p.lat]).addTo(bigMap);
     });
   }
+  // Показать на карте места задания: одно — подлететь и открыть карточку; несколько — вписать все и дать список.
+  let mapFocus = null;
+  function openOnMap(ids, opts = {}) {
+    mapFocus = {ids, ...opts};
+    if (bigMap && renderedPage === 'map') { close(); addMapMarkers(); applyMapFocus(); } else nav('map');
+  }
+  function applyMapFocus() {
+    const f = mapFocus; if (!f || !bigMap) return;
+    mapFocus = null;
+    const pts = screens.mapFiltered('all').filter(p => f.ids.includes(p.id)), slow = reducedMotion() ? 0 : 1300;
+    if (!pts.length) return;
+    const one = pts.length === 1 ? pts[0] : null;
+    const camera = () => {
+      if (!bigMap) return;
+      if (one) bigMap.flyTo({center: [one.lon, one.lat], zoom: 16, pitch: 60, offset: [0, -150], duration: slow});
+      else { const b = new window.maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.lon, p.lat])); bigMap.fitBounds(b, {padding: {top: 200, bottom: 430, left: 70, right: 70}, pitch: 50, maxZoom: 15.5, duration: slow}); }
+    };
+    if (bigMap.isStyleLoaded()) camera(); else bigMap.once('load', camera);
+    setTimeout(() => { if (renderedPage !== 'map') return; one ? show(null, screens.mapPointSheet(one.id, mapCounts[one.id] || 0)) : show(f.title, screens.taskPlacesSheet(f.task)); }, slow);
+  }
   async function mountBigMap() {
     const el = document.getElementById('big-map');
     if (!el) return;
@@ -385,7 +405,8 @@
     bigMap.once('load', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
     addMapMarkers();
     el.closest('.p-mapx')?.classList.toggle('sat', mapStyle === 'satellite');
-    if (first && !reducedMotion()) bigMap.once('load', () => bigMap && bigMap.easeTo({bearing: -36, zoom: 14.8, duration: 2600}));
+    if (first && !reducedMotion() && !mapFocus) bigMap.once('load', () => bigMap && bigMap.easeTo({bearing: -36, zoom: 14.8, duration: 2600}));
+    applyMapFocus();
     // Погода в Якутске (Open-Meteo, без ключа) и сколько раз сегодня платили улыбкой в каждой точке (с сервера).
     if (state.weatherAt !== today()) fetch('https://api.open-meteo.com/v1/forecast?latitude=62.03&longitude=129.73&current=temperature_2m')
       .then(r => r.json()).then(d => { state.weatherC = Math.round(d.current.temperature_2m); state.weatherAt = today(); persist(); const t = $('#map-temp'); if (t) t.textContent = `${state.weatherC} °C`; }).catch(() => {});
@@ -1004,7 +1025,7 @@
       case 'mappoint': {
         const p = screens.mapFiltered('all').find(x => x.id === id);
         close();
-        if (p && bigMap) bigMap.flyTo({center: [p.lon, p.lat], zoom: 16, pitch: 60, duration: reducedMotion() ? 0 : 1400});
+        if (p && bigMap) bigMap.flyTo({center: [p.lon, p.lat], zoom: 16, pitch: 60, offset: [0, -150], duration: reducedMotion() ? 0 : 1400});  // точка над карточкой
         setTimeout(() => show(null, screens.mapPointSheet(id, mapCounts[id] || 0)), reducedMotion() ? 0 : 1300); break;
       }
       case 'maplocate':
@@ -1088,9 +1109,17 @@
       case 'rankcity': screens.filters.city=id||''; state.lbCity=null; render(); main.querySelector('.fx-scroll').scrollTop=0; loadLeaderboard(true); break;
       case 'back': if(history.length>1)history.back();else nav('home'); break;
       case 'questmode': screens.filters.quest=id; render(); break;
-      case 'paytask':{
-        const best=catalog.partners.filter(p=>p.id.startsWith('ykt-')&&p.category===id).sort((a,b)=>screens.partnerRate(b)-screens.partnerRate(a))[0];
-        paySheet(best?.id||null);break;
+      case 'paytask':{  // «Приступить к заданию»: карта с местами, где его выполнить, и их список
+        const where=screens.taskWhere(id);
+        if(!where.length){paySheet(null);break;}
+        screens.filters.map=screens.MAP_FILTERS.some(([f])=>f===id)?id:'smile';
+        openOnMap(where.map(p=>p.id),{task:id,title:'Где выполнить'});break;
+      }
+      case 'taskplace':{  // место из «Где выполнить» — сразу на карте с кнопкой «Оплатить здесь»
+        const p=catalog.partners.find(x=>x.id===id);
+        if(!p)break;
+        screens.filters.map=screens.MAP_FILTERS.some(([f])=>f===p.category)?p.category:'smile';
+        openOnMap([id]);break;
       }
       case 'freezerestore':
         if(screens.freezesLeft()){state.frozenDays=[...(state.frozenDays||[]),today()-1];persist();render();notify('Серия восстановлена');}

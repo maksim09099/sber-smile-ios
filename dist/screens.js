@@ -230,18 +230,22 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     return page('Задания', `${nextCard()}${mode === 'today' ? todayList : weekList}
       ${h3('Кэшбэк месяца')}${list(prow({tone: 'orange', icon: 'percent', title: '4 категории на выбор', sub: escapeHTML(chosen.join(', ')), val: ''}, {action: 'cashback', chevron: true}))}`, {under: seg});
   }
+  // Где выполнить задание: три места с лучшим кэшбэком; «3 оплаты за неделю» — любые терминалы улыбки.
+  const taskWhere = k => partners().filter(p => k === 'weekly' ? p.smile : p.category === k).sort((a, b) => partnerRate(b) - partnerRate(a)).slice(0, 3);
+  const taskPlacesSheet = k => `<p class="p-note">Задание «${(k === 'weekly' ? R.WEEKLY : R.TASKS[k]).title}». Выберите место — покажем на карте. На кассе выберите оплату улыбкой и посмотрите в терминал.</p>`
+    + list(taskWhere(k).map(p => partnerRow(p, 'mappoint')).join(''));
   function pTask(key) {
     const k = key === 'weekly' || R.TASKS[key] ? key : 'coffee', t = k === 'weekly' ? R.WEEKLY : R.TASKS[k], done = R.taskDone(state(), today(), k), w = Math.min(R.weekCount(state(), today()), 3);
-    const where = partners().filter(p => p.category === k).sort((a, b) => partnerRate(b) - partnerRate(a)).slice(0, 3);
+    const where = taskWhere(k);
     const n = R.next(state(), today(), opts())[0];
     return page('Задание', `<div class="p-taskhead"><i class="p-ava ${t.tone} big">${ic(done ? 'check' : t.icon)}</i><h2>${t.title}</h2><b class="p-gain">+${t.xp} XP</b></div>
       ${k === 'weekly' ? bar(Math.round(w * 100 / 3)) + `<p class="p-note">${w} из 3 оплат на этой неделе</p>` : ''}
       ${done ? `<p class="p-ok">Выполнено. Следующее — ${k === 'weekly' ? 'на новой неделе' : 'завтра'}.</p>` : `<p class="p-lead">${k === 'utilities' ? 'Оплатите ЖКХ или налог и подтвердите улыбкой.' : k === 'transport' ? 'Оплатите поездку улыбкой, сумма любая.' : 'Оплатите улыбкой от 100 ₽.'}</p>`}
       ${n && !done ? `<p class="p-note">Ближайшая награда — ${n.title}: ${n.leftText[0].toLowerCase()}${n.leftText.slice(1)}</p>` : ''}
-      ${where.length ? h3('Где выполнить') + list(where.map(partnerRow).join('')) : ''}
+      ${where.length ? h3('Где выполнить') + list(where.map(p => partnerRow(p, 'taskplace')).join('')) : ''}
       ${done ? '<a class="p-btn p-btn-light" href="#quests">К заданиям</a>' : k === 'utilities' ? pbtn('gosall', 'Приступить к заданию') : btn('paytask', 'Приступить к заданию', 'p-btn', `data-id="${k}"`)}`, {back: true});
   }
-  const partnerRow = p => prow({tone: R.TASKS[p.category]?.tone || 'green', icon: R.TASKS[p.category]?.icon || 'book', title: escapeHTML(p.name), sub: catalog.categories[p.category], val: `${fmtRate(partnerRate(p))}%`}, {action: 'partner', id: p.id});
+  const partnerRow = (p, action = 'partner') => prow({tone: R.TASKS[p.category]?.tone || 'green', icon: R.TASKS[p.category]?.icon || 'book', title: escapeHTML(p.name), sub: `${catalog.categories[p.category]}${p.smile ? ' · терминал улыбки' : ''}`, val: `${fmtRate(partnerRate(p))}%`}, {action, id: p.id});
 
   /* ---------- Оплата ---------- */
   function pSmilePay() {
@@ -250,7 +254,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       ${pbtn('pay', 'Оплатить улыбкой')}
       ${h3('Где платить', more('На карте', 'map'))}
       <div id="live-map" class="p-map" aria-label="Карта терминалов с оплатой улыбкой, Якутск"></div>
-      ${list(partners().sort((a, b) => partnerRate(b) - partnerRate(a)).slice(0, 4).map(partnerRow).join(''))}
+      ${list(partners().sort((a, b) => partnerRate(b) - partnerRate(a)).slice(0, 4).map(p => partnerRow(p)).join(''))}
       ${h3('Ещё улыбкой')}
       ${list(prow({tone: 'green', icon: 'bank', title: 'Госуслуги и ЖКХ', sub: 'Подтверждение вместо СМС'}, {action: 'gosall', chevron: true}) +
         prow({tone: 'blue', icon: 'shield', title: 'Привилегии', sub: `Открыто ${PRIVILEGES.filter(p => lv >= p[6]).length} из ${PRIVILEGES.length}`}, {action: 'privall', chevron: true}))}`, {back: true});
@@ -494,7 +498,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
     return page(`${greeting()}${firstName() ? `, ${firstName()}` : ''}`, `<div class="s-status ${paid ? 'ok' : ''}"><strong>${paid ? 'Сегодня вы уже платили улыбкой' : 'Сегодня оплат улыбкой ещё не было'}</strong><span>${st ? `${st} ${dayWord(st)} подряд` : 'Заплатите улыбкой — начнётся серия'}</span></div>
       ${btn('pay', `${ic('face')}Оплатить улыбкой`, 's-pay')}
       <div class="s-cash"><small>Кэшбэк за 30 дней</small><b>${fmt(R.cashbackTotal(s, today()))} ₽</b><span>Начисляется сам</span></div>
-      ${list(partners().sort((a, b) => partnerRate(b) - partnerRate(a)).slice(0, 3).map(partnerRow).join(''))}
+      ${list(partners().sort((a, b) => partnerRate(b) - partnerRate(a)).slice(0, 3).map(p => partnerRow(p)).join(''))}
       <a class="p-btn p-btn-light" href="#smilepay">${ic('map')}Где платить</a>
       <a class="p-btn p-btn-light" href="#txs">${ic('doc')}История оплат</a>
       ${btn('speak', `${ic('headset')}Прочитать вслух`, 'p-btn p-btn-light')}
@@ -566,6 +570,6 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       profile: pProfile, ranking: pRanking, streak: pStreak, freeze: pFreeze, frozen: pFrozen, task: () => pTask(extra)};
     return (pages[page] || pHome)();
   }
-  return {view, tabbar, tour, setOnboarding: i => { onbStep = i; }, mapFiltered, mapMarker, mapListSheet, mapPointSheet, partnerSheet, partnerRate, MAP_FILTERS, starterList, gosList, privList, phoneText, success, payWait, privilege, cashbackSheet, cashbackChosen,
+  return {view, tabbar, tour, setOnboarding: i => { onbStep = i; }, mapFiltered, mapMarker, mapListSheet, mapPointSheet, taskWhere, taskPlacesSheet, partnerSheet, partnerRate, MAP_FILTERS, starterList, gosList, privList, phoneText, success, payWait, privilege, cashbackSheet, cashbackChosen,
     settingsSheet, notifySheet, inboxSheet, noteIcon, levelSheet, benefitSheet, badgeSheet, txSheet, ic, row, filters, xp, name, streak, levelName, fmt, freezesLeft, ledger};
 };

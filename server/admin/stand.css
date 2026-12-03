@@ -49,6 +49,8 @@ button { border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor
 .alerts { position: fixed; z-index: 3; left: 20px; top: 64px; display: flex; flex-direction: column; gap: 6px; width: 280px; max-height: calc(100dvh - 84px); overflow: auto; padding: 16px; border-radius: 18px; background: #fff; }
 .alerts b { font-size: 16px; }
 .alerts-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.alerts-head b { white-space: nowrap; }
+.alerts { scrollbar-width: thin; }
 .alerts-body { display: flex; flex-direction: column; gap: 6px; }
 .alerts .fold { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin: -4px -6px -4px 0; padding: 4px 8px 4px 4px; background: transparent; color: #4F6157; font-size: 13px; font-weight: 500; }
 .alerts .fold:hover { background: #EEF3EF; }
@@ -65,6 +67,7 @@ button { border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor
 .alerts button.warn { background: #FDECEC; color: #A1281F; }
 .alerts button.warn:hover { background: #F9DCDB; }
 .alerts #alert-status { min-height: 34px; margin-top: 6px; color: #4F6157; font-size: 13px; }
+.alerts #alert-status:not(:empty) { position: sticky; bottom: -16px; margin: 6px -16px -16px; padding: 8px 16px 12px; background: #fff; box-shadow: 0 -6px 12px rgba(255, 255, 255, .9); }
 /* Узкое окно: открытый пульт ложится поверх, телефон не сдвигается; по умолчанию пульт свёрнут */
 @media (max-width: 1100px) { .pult-open { --side: 0px; } .alerts:not(.folded) { box-shadow: 0 12px 40px rgba(15, 22, 19, .18); } }
 /* Узкое окно: терминал поверх телефона снизу */
