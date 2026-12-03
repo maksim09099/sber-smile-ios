@@ -10,12 +10,34 @@
 <body>
   <a class="back" href="/admin">Админ-панель</a>
   <p class="login" id="login" hidden>Терминал работает после входа. <a href="/admin">Войти в админ-панель</a></p>
-  <aside class="alerts" aria-label="Уведомления на телефон">
-    <b>Уведомления на телефон</b>
-    <button type="button" data-preset="rank_down">Вас обогнали в рейтинге</button>
-    <button type="button" data-preset="nearby">Рядом терминал улыбки</button>
-    <button type="button" data-preset="museum">Проезжали мимо музея</button>
-    <button type="button" data-preset="streak">Серия сгорит сегодня</button>
+  <aside class="alerts" aria-label="Пульт для показа">
+    <b>Пульт для показа</b>
+    <small class="sec">Уведомления на телефон</small>
+    <div class="grid">
+      <button type="button" data-preset="rank_down">Вас обогнали</button>
+      <button type="button" data-preset="nearby">Рядом терминал</button>
+      <button type="button" data-preset="museum">Мимо музея</button>
+      <button type="button" data-preset="streak">Серия сгорит</button>
+    </div>
+    <small class="sec">Быстрый показ</small>
+    <div class="grid">
+      <button type="button" data-path="/scenario" data-body='{"name":"week"}'>Неделя оплат</button>
+      <button type="button" data-path="/prize" data-body='{"place":1}'>Приз · 1 место</button>
+      <button type="button" data-path="/level" data-body='{"level":3}'>Уровень 3</button>
+      <button type="button" data-path="/level" data-body='{"level":4}'>Уровень 4</button>
+      <button type="button" data-path="/level" data-body='{"level":5}'>Уровень 5</button>
+    </div>
+    <small class="sec">Антифрод</small>
+    <div class="grid">
+      <button type="button" data-path="/scenario" data-body='{"name":"small"}'>Покупка 50 ₽</button>
+      <button type="button" data-path="/scenario" data-body='{"name":"split"}'>Дробление чека</button>
+      <button type="button" data-path="/scenario" data-body='{"name":"teleport"}'>«Телепорт»</button>
+    </div>
+    <small class="sec">Время</small>
+    <div class="grid">
+      <button type="button" data-path="/time" data-body='{"days":1}'>+1 день</button>
+      <button type="button" data-path="/time" data-body='{"reset":true}'>Сегодня</button>
+    </div>
     <small id="alert-status" role="status"></small>
   </aside>
   <main class="stage" id="stage">
