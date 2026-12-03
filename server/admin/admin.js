@@ -76,6 +76,14 @@ function renderPanel() {
       <div class="tool"><h3>Рейтинг</h3><div class="btns">${[-5, -1, 1, 5].map(n => `<button class="ghost" data-do="rating" data-v="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>
         <p class="hint">Поправка числа улыбок за неделю. Обойдённые получат уведомление только при настоящей оплате.</p></div>
 
+      <div class="tool"><h3>Быстрый показ</h3>
+        <div class="btns"><button class="ghost" data-do="scenario" data-v="week">Неделя оплат подряд</button></div>
+        <p class="hint">7 дней оплат в разных категориях: серия, бейджи, кэшбэк и история.</p>
+        <div class="btns">${data.levels.slice(1).map((l, i) => `<button class="ghost" data-do="level" data-v="${i + 2}">${i + 2} · ${esc(l.name)}</button>`).join('')}</div>
+        <p class="hint">Уровень сразу: опыт добирается до порога, в приложении открываются привилегии и приходит уведомление.</p>
+        <div class="btns">${[1, 2, 3].map(n => `<button class="ghost" data-do="prize" data-v="${n}">Приз · ${n} место</button>`).join('')}</div>
+        <p class="hint">Приз недели, как в понедельник: 1 место — кэшбэк ${data.prizes[0].rate}% на неделю и +${data.prizes[0].xp} XP, 2–3 — опыт и заморозка.</p></div>
+
       <div class="tool"><h3>Уведомление</h3><div class="btns">${[['rank_down', 'Вас обогнали'], ['nearby', 'Рядом терминал'], ['museum', 'Мимо музея'], ['streak', 'Серия сгорит']].map(([v, t]) => `<button class="ghost" data-do="preset" data-v="${v}">${t}</button>`).join('')}</div>
         <p class="hint">Готовые уведомления: те же тексты, что в жизни, с иконкой и переходом в нужный раздел. Или свой текст ниже.</p><form data-form="notify">
         <div><label for="f-ch">Канал</label><select id="f-ch" name="channel">${opt('push', 'Системный push (телефон, браузер)')}${opt('inapp', 'Внутри приложения')}${opt('auto', 'Авто: открыто — внутри, закрыто — push')}</select></div>
@@ -120,6 +128,7 @@ async function pick(id) { selected = id; detail = await api('GET', '/users/' + i
 const RESULT = {
   payments: r => `${r.payment.partner}: ${data.ruleNames[r.payment.rule]}${r.payment.cashback ? `, кэшбэк ${r.payment.cashback} ₽` : ''}${r.gain ? `, +${r.gain} XP` : ''}`,
   scenario: r => r.payment ? `${data.ruleNames[r.payment.rule]}: ${r.payment.reason}` : `Проведено оплат: ${r.payments}`,
+  level: r => `Уровень ${r.level} «${r.name}» · ${r.xp} XP`, prize: r => `Приз за ${r.place}-е место: +${r.xp} XP${r.rate ? `, кэшбэк ${r.rate}% на неделю` : ''}${r.freeze ? ', заморозка' : ''}`,
   grants: () => 'Начислено', tasks: () => 'Задание засчитано', rating: r => r.from === r.to ? `Место не изменилось: ${r.to}` : `Место: ${r.from} → ${r.to}`,
   notify: r => `Внутри приложения: ${r.inApp}, системный push: ${r.push}`,
   geo: r => r.nudge ? `Отправлено: ${r.nudge.title}` : `Не отправлено: ${({ no_consent: 'нет согласия на «рядом»', cooldown: 'про это место уже напоминали сегодня', daily_limit: 'лимит 3 в день', nothing_near: 'рядом ничего нет' })[r.reason]}`,
@@ -165,6 +174,8 @@ document.addEventListener('click', e => {
   if (name === 'time') act(name, 'POST', base + '/time', { days: Number(v) });
   if (name === 'timereset') act(name, 'POST', base + '/time', { reset: true });
   if (name === 'biometrics') act(name, 'POST', base + '/biometrics', {});
+  if (name === 'level') act(name, 'POST', base + '/level', { level: Number(v) });
+  if (name === 'prize') act(name, 'POST', base + '/prize', { place: Number(v) });
   if (name === 'preset') act('notify', 'POST', '/notify', { userId: selected, preset: v, channel: $('#f-ch')?.value || 'auto' });
   if (name === 'refund') act(name, 'POST', `${base}/payments/${v}/refund`, {});
   if (name === 'ungrant') act(name, 'DELETE', `${base}/grants/${v}`);

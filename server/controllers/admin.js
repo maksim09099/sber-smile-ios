@@ -68,6 +68,7 @@ module.exports = ({ models, services, now, limit, HttpError, config }) => {
         notifications: models.notifications.count(), pushSubscriptions: models.pushSubs.count(), nativeTokens: models.nativeTokens.count() },
       apns: apns.configured,
       terminals: [...catalog.partners.map(p => ({ id: p.id, name: p.name, category: catalog.categories[p.category], smile: !!p.smile })), ...Object.entries(payments.GOS).map(([id, name]) => ({ id, name, category: catalog.categories.utilities, smile: false }))],
+      levels: R.LEVELS, prizes: R.WEEK_PRIZES,
       tasks: [...Object.entries(R.TASKS).map(([id, t]) => ({ id, title: t.title, xp: t.xp })), { id: 'weekly', title: R.WEEKLY.title, xp: R.WEEKLY.xp }],
       places: geo.POIS.map(p => ({ id: p.id, name: p.name, kind: p.kind })),
       rules: services.antifraud.rules, ruleNames: services.antifraud.ruleNames,
@@ -103,6 +104,29 @@ module.exports = ({ models, services, now, limit, HttpError, config }) => {
         }
         default: throw new HttpError(400, 'bad_scenario', 'Неизвестный сценарий');
       }
+    }),
+
+    // Уровень сразу: опыт добирается до порога — в приложении открываются привилегии этого уровня.
+    U('POST', '/level', async ({ req, user, body }) => {
+      const lv = int(body.level, 2, R.LEVELS.length, `Уровень от 2 до ${R.LEVELS.length}`), L = R.LEVELS[lv - 1], p = progress.of(user);
+      const delta = L.at + 10 - p.xp;
+      if (delta <= 0) throw new HttpError(409, 'already', `Уже уровень ${p.level} «${p.levelName}». Чтобы начать заново — «Сбросить прогресс»`);
+      if (delta > 5000) throw new HttpError(400, 'too_much', 'Слишком большой скачок опыта');
+      grant(req, user, { kind: 'xp', amount: delta, title: `Уровень «${L.name}»` });
+      updated(user, { kind: 'sync' });
+      await notifier.deliver(user.id, { kind: 'grant', title: `Новый уровень: «${L.name}»`, body: `Открыто: ${L.gives}.`, url: '#home' });
+      return { level: lv, name: L.name, xp: L.at + 10 };
+    }),
+    // Приз недели за выбранное место — как в понедельник после подсчёта рейтинга.
+    U('POST', '/prize', async ({ req, user, body }) => {
+      const place = int(body.place, 1, 3, 'Место от 1 до 3'), prize = R.WEEK_PRIZES[place - 1], day = progress.today(user);
+      models.grants.add(user.id, { kind: 'xp', key: 'prize', day, amount: prize.xp, title: `${place}-е место за неделю`, source: 'prize' }, now());
+      if (prize.rate) models.grants.add(user.id, { kind: 'boost', key: 'prize', day, amount: prize.rate, title: `Кэшбэк ${prize.rate}% на неделю`, source: 'prize' }, now());
+      if (prize.freeze) models.grants.add(user.id, { kind: 'freeze', key: 'prize', day, amount: prize.freeze, title: 'Приз рейтинга', source: 'prize' }, now());
+      log(req, 'admin_prize', user, { place });
+      updated(user, { kind: 'sync' });
+      await notifier.deliver(user.id, { kind: 'prize', title: `${place}-е место за неделю`, body: `Приз: ${prize.rate ? `кэшбэк ${prize.rate}% на неделю и ` : ''}+${prize.xp} XP${prize.freeze ? ' и заморозка серии' : ''}.`, url: '#ranking' });
+      return { place, xp: prize.xp, rate: prize.rate || 0, freeze: prize.freeze || 0 };
     }),
 
     U('POST', '/grants', async ({ req, user, body }) => {
