@@ -14,6 +14,8 @@ module.exports = db => {
     meta: require('./meta')(q),
     geo: require('./geo')(q),
     audit: require('./audit')(q),
+    activity: require('./activity')(q),
+    metrics: require('./metrics')(q),
     transaction(fn) { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } }
   };
 };

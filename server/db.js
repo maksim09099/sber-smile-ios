@@ -138,7 +138,36 @@ const SCHEMA = [
      last_ok_at INTEGER,
      failures INTEGER NOT NULL DEFAULT 0
    );
-   CREATE INDEX native_user ON native_tokens(user_id);`
+   CREATE INDEX native_user ON native_tokens(user_id);`,
+  // 4 — метрики для админки и Grafana: заходы по дням (DAU/MAU) и отдельные демо-данные метрик
+  `CREATE TABLE activity (
+     user_id TEXT NOT NULL,
+     day INTEGER NOT NULL,                    -- календарный день Якутска
+     ts INTEGER NOT NULL,                     -- первый заход за день
+     PRIMARY KEY (user_id, day)
+   );
+   CREATE INDEX activity_day ON activity(day);
+   -- Заходы, которые были до этой версии: входы из журнала и последние визиты сессий.
+   INSERT OR IGNORE INTO activity (user_id, day, ts)
+     SELECT user_id, (ts + 32400000) / 86400000, MIN(ts) FROM audit_log
+     WHERE action IN ('login', 'account_created', 'login_smile', 'biometrics_enrolled') AND user_id IN (SELECT id FROM users WHERE is_demo = 0)
+     GROUP BY user_id, (ts + 32400000) / 86400000;
+   INSERT OR IGNORE INTO activity (user_id, day, ts)
+     SELECT user_id, (last_seen_at + 32400000) / 86400000, last_seen_at FROM sessions WHERE user_id IN (SELECT id FROM users WHERE is_demo = 0);
+   -- Демо-данные метрик: заполняются и стираются кнопкой в админке. Приложение и рейтинг их не видят.
+   CREATE TABLE demo_users (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, biometrics_at INTEGER);
+   CREATE TABLE demo_activity (user_id TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (user_id, day));
+   CREATE TABLE demo_payments (
+     user_id TEXT NOT NULL,
+     ts INTEGER NOT NULL,
+     amount INTEGER NOT NULL,
+     partner TEXT NOT NULL,
+     category TEXT NOT NULL,
+     counted TEXT NOT NULL,
+     refunded INTEGER NOT NULL DEFAULT 0,
+     cashback INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX demo_payments_ts ON demo_payments(ts);`
 ];
 
 function open(file) {

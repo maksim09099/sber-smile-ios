@@ -11,7 +11,7 @@ function normalizePhone(raw, HttpError) {
   return '+7' + d;
 }
 
-module.exports = ({ models, config, limit, now, hmac, sha256, HttpError }) => [
+module.exports = ({ models, services, config, limit, now, hmac, sha256, HttpError }) => [
   // Шаг 1: код на телефон. СМС-шлюза в прототипе нет — в режиме demo код приходит в ответе.
   ['POST', /^\/api\/auth\/otp$/, async ({ req, body }) => {
     const phone = normalizePhone(body.phone, HttpError);
@@ -53,6 +53,7 @@ module.exports = ({ models, config, limit, now, hmac, sha256, HttpError }) => [
     const deviceId = String(body.deviceId || '').replace(/[^\w-]/g, '').slice(0, 40) || null;
     models.sessions.create({ tokenHash: sha256(token), userId: user.id, deviceId, ip: req.ip, ua: req.ua, now: now(), ttl: 30 * DAY });
     models.audit.log('login', req, user.id, { method: 'otp', deviceId }, now());
+    services.metrics.touch(user.id);  // вход — тоже заход за день
     return { token, isNew, user: V.user(models.users.byId(user.id)) };
   }, { auth: false }],
 

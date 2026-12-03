@@ -6,6 +6,11 @@ class HttpError extends Error {
   constructor(status, code, message, extra = {}) { super(message); this.status = status; this.code = code; this.extra = extra; }
 }
 
+// Ответ не в JSON (например, метрики в формате Prometheus): обработчик возвращает new Raw(текст, тип).
+class Raw {
+  constructor(body, type) { this.body = body; this.type = type; }
+}
+
 function clientIp(req, trustProxy) {
   const fwd = trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   return (fwd || req.socket.remoteAddress || '').replace(/^::ffff:/, '');
@@ -67,4 +72,4 @@ function createRouter() {
   };
 }
 
-module.exports = { HttpError, clientIp, originAllowed, readBody, sendJson, createLimiter, createRouter };
+module.exports = { HttpError, Raw, clientIp, originAllowed, readBody, sendJson, createLimiter, createRouter };

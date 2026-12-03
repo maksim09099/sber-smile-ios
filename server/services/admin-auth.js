@@ -1,5 +1,6 @@
 /* Вход в админ-панель. Ключ вводится один раз, дальше — короткая сессия в cookie HttpOnly + SameSite=Strict
- * (скрипт страницы её не видит, чужой сайт не отправит). Для автотестов и скриптов — заголовок X-Admin-Token. */
+ * (скрипт страницы её не видит, чужой сайт не отправит). Для автотестов и скриптов — заголовок X-Admin-Token,
+ * для Prometheus и Grafana — Authorization: Bearer <ключ>. */
 'use strict';
 const crypto = require('node:crypto');
 const TTL = 8 * 3600e3, COOKIE = 'smile_admin';
@@ -20,6 +21,9 @@ module.exports = ({ adminToken, now }) => {
     },
     check(req) {
       if (req.headers['x-admin-token']) return same(req.headers['x-admin-token'], adminToken);
+      // Prometheus и Grafana передают ключ как Bearer. Другой Bearer (сессия приложения) — дальше проверяется cookie.
+      const bearer = /^Bearer\s+(\S+)$/.exec(req.headers.authorization || '')?.[1];
+      if (bearer && same(bearer, adminToken)) return true;
       const c = cookieOf(req);
       return !!c && (sessions.get(hash(c)) || 0) > now();
     },

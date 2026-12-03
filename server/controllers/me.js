@@ -51,7 +51,7 @@ module.exports = ({ models, now, HttpError, services }) => {
     ['DELETE', /^\/api\/me$/, ({ req, me }) => {
       const id = me.user.id;
       models.transaction(() => {
-        for (const m of ['payments', 'grants', 'pushSubs', 'nativeTokens', 'notifications', 'geo', 'sessions']) models[m].removeForUser(id);
+        for (const m of ['payments', 'grants', 'pushSubs', 'nativeTokens', 'notifications', 'geo', 'sessions', 'activity']) models[m].removeForUser(id);
         models.otp.removeForPhone(me.user.phone);
         models.users.remove(id);
       });
