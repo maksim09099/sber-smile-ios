@@ -66,6 +66,19 @@ api('GET', '/overview').then(d => {
   for (const t of d.terminals.filter(x => !x.id.startsWith('gos-'))) $('#place').add(new Option(t.name, t.id));
 }).catch(() => {});
 if (phone.contentDocument?.readyState === 'complete') attach();
+// Пульт сворачивается в строку — телефон и терминал встают по центру. Выбор запоминается в браузере.
+const pult = $('#pult'), foldBtn = $('#fold'), FOLD_KEY = 'stand.pult.folded';
+function fold(on) {
+  pult.classList.toggle('folded', on);
+  document.body.classList.toggle('pult-open', !on);
+  foldBtn.setAttribute('aria-expanded', String(!on));
+  foldBtn.title = on ? 'Развернуть пульт' : 'Свернуть пульт';
+  foldBtn.setAttribute('aria-label', foldBtn.title);
+  foldBtn.querySelector('span').textContent = on ? 'Развернуть' : 'Свернуть';
+}
+try { const saved = localStorage.getItem(FOLD_KEY); fold(saved ? saved === '1' : innerWidth <= 1100); } catch { fold(innerWidth <= 1100); }
+foldBtn.addEventListener('click', () => { const on = !pult.classList.contains('folded'); fold(on); try { localStorage.setItem(FOLD_KEY, on ? '1' : '0'); } catch {} });
+
 // Пульт для показа: уведомления, быстрый показ, антифрод и время — для аккаунта на телефоне стенда.
 const said = r => r.title ? 'Отправлено: ' + r.title
   : r.payment ? `${r.payment.partner}: ${r.payment.reason || 'засчитано'}`
@@ -76,7 +89,7 @@ const said = r => r.title ? 'Отправлено: ' + r.title
   : 'dayOffset' in r ? (r.dayOffset ? `Время сдвинуто на +${r.dayOffset} дн.` : 'Вернули сегодняшний день') : 'Готово';
 document.querySelector('.alerts').addEventListener('click', async e => {
   const b = e.target.closest('button'), id = userId(), status = $('#alert-status');
-  if (!b) return;
+  if (!b || b === foldBtn) return;
   // Телефон — на главную СберБанк Онлайн, как будто закрыли мини-приложение. Ничего не сбрасывается.
   if (b.dataset.phone) { phone.contentWindow.document.querySelector('#sheet')?.close?.(); phone.contentWindow.location.hash = b.dataset.phone; status.textContent = 'Телефон на главной Сбера. Сбер Улыбка — по кнопке улыбки'; return; }
   if (!id) { status.textContent = 'Сначала войдите в приложение на телефоне'; return; }

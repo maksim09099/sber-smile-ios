@@ -7,11 +7,12 @@
   <title>Стенд · Сбер Улыбка</title>
   <link rel="stylesheet" href="/admin/stand.css">
 </head>
-<body>
+<body class="pult-open">
   <a class="back" href="/admin">Админ-панель</a>
   <p class="login" id="login" hidden>Терминал работает после входа. <a href="/admin">Войти в админ-панель</a></p>
-  <aside class="alerts" aria-label="Пульт для показа">
-    <b>Пульт для показа</b>
+  <aside class="alerts" id="pult" aria-label="Пульт для показа">
+    <div class="alerts-head"><b>Пульт для показа</b><button type="button" class="fold" id="fold" aria-expanded="true" aria-controls="pult-body" title="Свернуть пульт" aria-label="Свернуть пульт"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Свернуть</span></button></div>
+    <div class="alerts-body" id="pult-body">
     <small class="sec">Уведомления на телефон</small>
     <div class="grid">
       <button type="button" data-preset="rank_down">Вас обогнали</button>
@@ -44,6 +45,7 @@
       <button type="button" class="warn" data-path="/reset" data-confirm="Начать с нуля: удалить оплаты, задания и прогресс? Вход и имя останутся.">Всё с нуля</button>
     </div>
     <small id="alert-status" role="status"></small>
+    </div>
   </aside>
   <main class="stage" id="stage">
     <div class="device">
