@@ -88,7 +88,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   const bar = (pct, cls = '') => `<i class="p-bar ${cls}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><em style="width:${Math.max(0, Math.min(100, pct))}%"></em></i>`;
   // Закреплённый заголовок: остаётся на месте при прокрутке, чтобы было понятно, в каком разделе человек.
   function page(title, inner, {back = false, right = '', under = '', cls = ''} = {}) {
-    return `<section class="p-screen ${cls}"><div class="p-sticky"><header class="p-top">${back ? btn(back === true ? 'back' : back, ic('arrow-left'), 'p-back', 'aria-label="Назад"') : ''}<h1>${title}</h1>${right}</header>${under}</div><div class="p-body">${inner}</div></section>`;
+    return `<section class="p-screen ${cls}"><div class="p-sticky"><header class="p-top">${back ? btn(back === true ? 'back' : back, ic('arrow-left'), 'p-back', `aria-label="${back === 'gobank' ? 'В СберБанк Онлайн' : 'Назад'}"`) : ''}<h1>${title}</h1>${right}</header>${under}</div><div class="p-body">${inner}</div></section>`;
   }
   const dock = inner => `<div class="p-dock">${inner}</div>`;
   const pbtn = (action, label, extra = '', cls = '') => btn(action, label, 'p-btn ' + cls, extra);
@@ -203,7 +203,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       ${nextCard()}
       ${h3('Сегодня', more('Все задания', 'quests'))}
       ${list(R.DAILY.map(taskRow).join(''))}
-      ${list(rankRow())}`, {right: bell(), cls: 'p-home has-dock'}) + dock(`<a class="p-btn" href="#map">${ic('pin')}Где платить улыбкой</a>`);
+      ${list(rankRow())}`, {back: 'gobank', right: bell(), cls: 'p-home has-dock'}) + dock(`<a class="p-btn" href="#map">${ic('pin')}Где платить улыбкой</a>`);
   }
   // Откуда берётся кэшбэк — по частям.
   function benefitSheet() {
@@ -459,7 +459,8 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       ${list(prow({tone: 'orange', icon: 'bell', title: 'Уведомления', sub: pushLabel()}, {action: 'notifysettings', chevron: true}) +
         prow({tone: 'blue', icon: 'settings', title: 'Настройки'}, {action: 'settings', chevron: true}) +
         prow({tone: 'violet', icon: 'question', title: 'Как это работает'}, {action: 'help', chevron: true}) +
-        prow({tone: 'miss', icon: 'logout', title: 'Выйти'}, {action: 'logout'}))}`);
+        prow({tone: 'green', icon: 'bank', title: 'В СберБанк Онлайн', sub: 'Прогресс и вход сохранятся'}, {action: 'gobank', chevron: true}) +
+        prow({tone: 'miss', icon: 'logout', title: 'Выйти', sub: 'Вход снова — по улыбке'}, {action: 'logout'}))}`);
   }
   function settingsSheet() {
     const s = state(), ages = {'18-29': 'до 30', '30-44': '30–44', '45-59': '45–59', '60+': '60 и старше'};
@@ -499,7 +500,7 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
       ${btn('speak', `${ic('headset')}Прочитать вслух`, 'p-btn p-btn-light')}
       <a class="p-btn p-btn-light" href="tel:900">${ic('call')}Позвонить в банк: 900</a>
       ${last ? `<p class="s-last">Последняя оплата: ${escapeHTML(last.partner)}, ${fmt(last.amount)} ₽</p>` : ''}
-      ${btn('togglesimple', 'Обычный режим', 'p-link')}`, {cls: 'p-simple'});
+      ${btn('togglesimple', 'Обычный режим', 'p-link')}`, {back: 'gobank', cls: 'p-simple'});
   }
 
   /* ---------- Первые шаги ---------- */

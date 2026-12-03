@@ -51,6 +51,8 @@ button { border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor
 .alerts button { min-height: 40px; padding: 8px 10px; border-radius: 10px; background: #E9F6EB; color: #0E5C22; font-size: 13px; line-height: 17px; text-align: left; }
 .alerts button:hover { background: #D7EEDB; }
 .alerts button:disabled { opacity: .5; cursor: default; }
+.alerts button.warn { background: #FDECEC; color: #A1281F; }
+.alerts button.warn:hover { background: #F9DCDB; }
 .alerts #alert-status { min-height: 34px; margin-top: 6px; color: #4F6157; font-size: 13px; }
 @media (max-width: 1350px) { .alerts { display: none; } }
 /* Узкое окно: терминал поверх телефона снизу */

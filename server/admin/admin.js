@@ -79,8 +79,8 @@ function renderPanel() {
       <div class="tool"><h3>Быстрый показ</h3>
         <div class="btns"><button class="ghost" data-do="scenario" data-v="week">Неделя оплат подряд</button></div>
         <p class="hint">7 дней оплат в разных категориях: серия, бейджи, кэшбэк и история.</p>
-        <div class="btns">${data.levels.slice(1).map((l, i) => `<button class="ghost" data-do="level" data-v="${i + 2}">${i + 2} · ${esc(l.name)}</button>`).join('')}</div>
-        <p class="hint">Уровень сразу: опыт добирается до порога, в приложении открываются привилегии и приходит уведомление.</p>
+        <div class="btns"><button class="ghost" data-do="reset">1 · ${esc(data.levels[0].name)} (с нуля)</button>${data.levels.slice(1).map((l, i) => `<button class="ghost" data-do="level" data-v="${i + 2}">${i + 2} · ${esc(l.name)}</button>`).join('')}</div>
+        <p class="hint">Уровень сразу: опыт добирается до порога, в приложении открываются привилегии и приходит уведомление. Уровень 1 — всё с нуля: оплаты, задания, серия и время.</p>
         <div class="btns">${[1, 2, 3].map(n => `<button class="ghost" data-do="prize" data-v="${n}">Приз · ${n} место</button>`).join('')}</div>
         <p class="hint">Приз недели, как в понедельник: 1 место — кэшбэк ${data.prizes[0].rate}% на неделю и +${data.prizes[0].xp} XP, 2–3 — опыт и заморозка.</p></div>
 
@@ -102,7 +102,8 @@ function renderPanel() {
         <button class="ghost" data-do="time" data-v="1">+1 день</button><button class="ghost" data-do="time" data-v="4">+4 дня</button><button class="ghost" data-do="timereset">Вернуть сегодня</button>
         <button class="ghost" data-do="biometrics">Тестовая биометрия</button></div>
         <p class="hint">Тестовая биометрия пропускает экран камеры у этого пользователя. Настоящую заменить нельзя.</p>
-        <div class="btns"><button class="danger" data-do="reset">Сбросить прогресс</button></div></div>
+        <div class="btns"><button class="danger" data-do="reset">Всё с нуля</button></div>
+        <p class="hint">Удаляет оплаты, начисления, задания, серию и уведомления, возвращает сегодняшний день. Вход, имя и биометрия остаются.</p></div>
     </div>
     <h2>Последние оплаты</h2><div class="tbl" id="u-pay"></div>
     <h2>Начисления</h2><div class="tbl" id="u-grants"></div>`;
@@ -133,7 +134,7 @@ const RESULT = {
   notify: r => `Внутри приложения: ${r.inApp}, системный push: ${r.push}`,
   geo: r => r.nudge ? `Отправлено: ${r.nudge.title}` : `Не отправлено: ${({ no_consent: 'нет согласия на «рядом»', cooldown: 'про это место уже напоминали сегодня', daily_limit: 'лимит 3 в день', nothing_near: 'рядом ничего нет' })[r.reason]}`,
   time: r => r.dayOffset ? `Сдвиг +${r.dayOffset} дн.` : 'Вернули сегодняшний день', timereset: () => 'Вернули сегодняшний день',
-  biometrics: r => r.opened ? 'Вход в приложении подтверждён (тест)' : 'Отмечено. Приложение у пользователя закрыто', refund: () => 'Возврат оформлен', ungrant: () => 'Начисление отменено', reset: () => 'Прогресс сброшен'
+  biometrics: r => r.opened ? 'Вход в приложении подтверждён (тест)' : 'Отмечено. Приложение у пользователя закрыто', refund: () => 'Возврат оформлен', ungrant: () => 'Начисление отменено', reset: () => 'Всё с нуля: уровень 1, оплат нет, сегодняшний день'
 };
 async function act(name, method, path, body) {
   if (busy) return;
@@ -179,7 +180,7 @@ document.addEventListener('click', e => {
   if (name === 'preset') act('notify', 'POST', '/notify', { userId: selected, preset: v, channel: $('#f-ch')?.value || 'auto' });
   if (name === 'refund') act(name, 'POST', `${base}/payments/${v}/refund`, {});
   if (name === 'ungrant') act(name, 'DELETE', `${base}/grants/${v}`);
-  if (name === 'reset' && confirm('Удалить все оплаты и прогресс этого пользователя? Отменить нельзя.')) act(name, 'POST', base + '/reset', {});
+  if (name === 'reset' && confirm('Начать с нуля: удалить оплаты, задания и прогресс этого пользователя? Отменить нельзя.')) act(name, 'POST', base + '/reset', {});
 });
 load().catch(err => { if (err.status === 401) showLogin(); else toast(err.message, true); });
 setInterval(() => { if (!$('#app').hidden && !busy && !document.hidden) load().catch(() => {}); }, 4000);

@@ -110,7 +110,7 @@ module.exports = ({ models, services, now, limit, HttpError, config }) => {
     U('POST', '/level', async ({ req, user, body }) => {
       const lv = int(body.level, 2, R.LEVELS.length, `Уровень от 2 до ${R.LEVELS.length}`), L = R.LEVELS[lv - 1], p = progress.of(user);
       const delta = L.at + 10 - p.xp;
-      if (delta <= 0) throw new HttpError(409, 'already', `Уже уровень ${p.level} «${p.levelName}». Чтобы начать заново — «Сбросить прогресс»`);
+      if (delta <= 0) throw new HttpError(409, 'already', `Уже уровень ${p.level} «${p.levelName}». Чтобы начать заново — «Всё с нуля»`);
       if (delta > 5000) throw new HttpError(400, 'too_much', 'Слишком большой скачок опыта');
       grant(req, user, { kind: 'xp', amount: delta, title: `Уровень «${L.name}»` });
       updated(user, { kind: 'sync' });
@@ -193,10 +193,10 @@ module.exports = ({ models, services, now, limit, HttpError, config }) => {
     }),
 
     U('POST', '/reset', ({ req, user }) => {
-      models.transaction(() => { for (const m of ['payments', 'grants', 'notifications', 'geo']) models[m].removeForUser(user.id); models.users.clearState(user.id); });
+      models.transaction(() => { for (const m of ['payments', 'grants', 'notifications', 'geo']) models[m].removeForUser(user.id); models.users.clearState(user.id); models.users.setDayOffset(user.id, 0); });
       log(req, 'admin_reset', user);
       updated(user, { kind: 'reset' }); notifier.broadcast('leaderboard', { reason: 'reset' });
-      return { ok: true };
+      return { ok: true, reset: true, level: 1, name: R.LEVELS[0].name };
     }),
 
     ['POST', /^\/api\/admin\/notify$/, async ({ req, body }) => {

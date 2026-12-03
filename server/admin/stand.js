@@ -70,13 +70,17 @@ if (phone.contentDocument?.readyState === 'complete') attach();
 const said = r => r.title ? 'Отправлено: ' + r.title
   : r.payment ? `${r.payment.partner}: ${r.payment.reason || 'засчитано'}`
   : r.payments ? `Проведено оплат: ${r.payments}`
+  : r.reset ? `Всё с нуля: уровень 1 «${r.name}», оплат нет`
   : r.level ? `Уровень ${r.level} «${r.name}»`
   : r.place ? `Приз за ${r.place}-е место выдан`
   : 'dayOffset' in r ? (r.dayOffset ? `Время сдвинуто на +${r.dayOffset} дн.` : 'Вернули сегодняшний день') : 'Готово';
 document.querySelector('.alerts').addEventListener('click', async e => {
   const b = e.target.closest('button'), id = userId(), status = $('#alert-status');
   if (!b) return;
+  // Телефон — на главную СберБанк Онлайн, как будто закрыли мини-приложение. Ничего не сбрасывается.
+  if (b.dataset.phone) { phone.contentWindow.document.querySelector('#sheet')?.close?.(); phone.contentWindow.location.hash = b.dataset.phone; status.textContent = 'Телефон на главной Сбера. Сбер Улыбка — по кнопке улыбки'; return; }
   if (!id) { status.textContent = 'Сначала войдите в приложение на телефоне'; return; }
+  if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
   b.disabled = true;
   try {
     const r = b.dataset.preset ? await api('POST', '/notify', { userId: id, preset: b.dataset.preset, channel: 'auto' })

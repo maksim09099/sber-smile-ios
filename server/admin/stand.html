@@ -38,6 +38,11 @@
       <button type="button" data-path="/time" data-body='{"days":1}'>+1 день</button>
       <button type="button" data-path="/time" data-body='{"reset":true}'>Сегодня</button>
     </div>
+    <small class="sec">Заново</small>
+    <div class="grid">
+      <button type="button" data-phone="sber">На главную Сбера</button>
+      <button type="button" class="warn" data-path="/reset" data-confirm="Начать с нуля: удалить оплаты, задания и прогресс? Вход и имя останутся.">Всё с нуля</button>
+    </div>
     <small id="alert-status" role="status"></small>
   </aside>
   <main class="stage" id="stage">

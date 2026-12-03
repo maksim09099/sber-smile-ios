@@ -1154,7 +1154,7 @@
       case 'loginsmile':
         faceLogin();
         break;
-      case 'gobank': nav('sber'); break;
+      case 'gobank': close(); nav('sber'); break;  // как закрыть мини-приложение: вход в этой сессии сохраняется
       // Кнопка Сбер Улыбки в банке: новичок — вход через Сбер ID и биометрию; уже зарегистрирован — подтверждение улыбкой.
       case 'gosmile':
         if(!state.entered)nav('welcome');
