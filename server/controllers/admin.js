@@ -17,6 +17,29 @@ module.exports = ({ models, services, now, limit, HttpError, config }) => {
   const secure = req => !!req.socket.encrypted || (config.trustProxy && req.headers['x-forwarded-proto'] === 'https');
   const U = (method, tail, handler) => [method, new RegExp('^/api/admin/users/([\\w-]+)' + tail + '$'), ctx => handler({ ...ctx, user: userOf(ctx.params[0]) }), A];
   const updated = (user, data) => notifier.send(user.id, 'update', data);
+  // Готовые уведомления для показа — те же тексты, что приходят в жизни, на данных этого пользователя.
+  function preset(name, user) {
+    if (name === 'rank_down') {
+      const rows = leaderboard.rank(), i = rows.findIndex(r => r.id === user.id);
+      const rival = (i > 0 ? rows[i - 1] : rows.find(r => r.id !== user.id))?.name || 'Сосед по рейтингу';
+      return i === 0
+        ? { kind: 'rank_down', title: `${rival} догоняет вас в рейтинге`, body: 'Отрыв — одна улыбка. Заплатите улыбкой, чтобы удержать первое место.', url: '#ranking' }
+        : { kind: 'rank_down', title: `${rival} обходит вас в рейтинге`, body: `Теперь вы на ${i < 0 ? rows.length + 1 : i + 1}-м месте. Заплатите улыбкой, чтобы вернуть место.`, url: '#ranking' };
+    }
+    if (name === 'nearby') {
+      const p = catalog.partners.find(x => x.smile && x.id.startsWith('ykt-')) || catalog.partners[0];
+      return { kind: 'geo_partner', title: `Рядом терминал улыбки: ${p.name}`, body: 'Оплатите улыбкой: кэшбэк выше, чем картой, и засчитается задание дня.', url: '#map' };
+    }
+    if (name === 'museum') {
+      const poi = geo.POIS.find(x => x.kind === 'museum');
+      return { ...geo.message({ poi, dist: 120 }, geo.rules.drivingKmh + 30), url: '#map' };
+    }
+    if (name === 'streak') {
+      const p = progress.of(user), n = Math.max(1, p.streak);
+      return { kind: 'streak_risk', title: `Серия ${n} ${R.dayWord(n)} сгорит сегодня`, body: p.freezes ? 'Заплатите улыбкой до полуночи или используйте заморозку.' : 'Заплатите улыбкой до полуночи, чтобы её сохранить.', url: '#streak' };
+    }
+    throw new HttpError(400, 'bad_preset', 'Неизвестное уведомление');
+  }
 
   function grant(req, user, g) {
     const row = models.grants.add(user.id, { day: progress.today(user), ...g }, now());
@@ -154,6 +177,12 @@ module.exports = ({ models, services, now, limit, HttpError, config }) => {
 
     ['POST', /^\/api\/admin\/notify$/, async ({ req, body }) => {
       const title = text(body.title, 80), msg = text(body.body, 240), channel = ['auto', 'push', 'inapp'].includes(body.channel) ? body.channel : 'auto';
+      if (body.preset) {
+        const user = userOf(String(body.userId || '')), note = preset(String(body.preset), user);
+        const r = await notifier.deliver(user.id, note, { channel });
+        log(req, 'admin_notify', user, { preset: String(body.preset), channel });
+        return { sent: 1, inApp: r.viaStream, push: r.viaPush, title: note.title };
+      }
       if (!title || !msg) throw new HttpError(400, 'bad_message', 'Нужны заголовок и текст');
       const users = body.userId ? [userOf(String(body.userId))] : models.users.real();
       let inApp = 0, push = 0;

@@ -43,6 +43,14 @@ button { border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor
 .sum-text { font-size: 20px; font-weight: 600; }
 .s-paid small, #error { color: #4F6157; font-size: 15px; }
 .slot { display: block; width: 150px; height: 6px; margin: 16px auto 0; border-radius: 3px; background: #3C4D44; }
+/* Уведомления на телефон: слева, на узком окне прячутся (они есть в админ-панели) */
+.alerts { position: fixed; z-index: 3; left: 20px; top: 70px; display: flex; flex-direction: column; gap: 8px; width: 210px; padding: 16px; border-radius: 18px; background: #fff; }
+.alerts b { margin-bottom: 4px; font-size: 15px; }
+.alerts button { padding: 11px 12px; background: #E9F6EB; color: #0E5C22; font-size: 14px; text-align: left; }
+.alerts button:hover { background: #D7EEDB; }
+.alerts button:disabled { opacity: .5; cursor: default; }
+.alerts small { min-height: 18px; color: #4F6157; font-size: 13px; }
+@media (max-width: 1100px) { .alerts { display: none; } }
 /* Узкое окно: терминал поверх телефона снизу */
 @media (max-width: 860px) { .pos { left: 50%; top: auto; bottom: 16px; margin: 0 0 0 -160px; } .paying .device { transform: none; } }
 @media (max-height: 620px) { .pos { top: 20px; margin-top: 0; } .screen { min-height: 360px; } }

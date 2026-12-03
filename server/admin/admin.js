@@ -76,7 +76,8 @@ function renderPanel() {
       <div class="tool"><h3>Рейтинг</h3><div class="btns">${[-5, -1, 1, 5].map(n => `<button class="ghost" data-do="rating" data-v="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>
         <p class="hint">Поправка числа улыбок за неделю. Обойдённые получат уведомление только при настоящей оплате.</p></div>
 
-      <div class="tool"><h3>Уведомление</h3><form data-form="notify">
+      <div class="tool"><h3>Уведомление</h3><div class="btns">${[['rank_down', 'Вас обогнали'], ['nearby', 'Рядом терминал'], ['museum', 'Мимо музея'], ['streak', 'Серия сгорит']].map(([v, t]) => `<button class="ghost" data-do="preset" data-v="${v}">${t}</button>`).join('')}</div>
+        <p class="hint">Готовые уведомления: те же тексты, что в жизни, с иконкой и переходом в нужный раздел. Или свой текст ниже.</p><form data-form="notify">
         <div><label for="f-ch">Канал</label><select id="f-ch" name="channel">${opt('push', 'Системный push (телефон, браузер)')}${opt('inapp', 'Внутри приложения')}${opt('auto', 'Авто: открыто — внутри, закрыто — push')}</select></div>
         <div><label for="f-t">Заголовок</label><input id="f-t" name="title" maxlength="80" value="Сбер Улыбка" required></div>
         <div><label for="f-b">Текст</label><input id="f-b" name="body" maxlength="240" value="Оплатите кофе улыбкой — кэшбэк выше" required></div>
@@ -164,6 +165,7 @@ document.addEventListener('click', e => {
   if (name === 'time') act(name, 'POST', base + '/time', { days: Number(v) });
   if (name === 'timereset') act(name, 'POST', base + '/time', { reset: true });
   if (name === 'biometrics') act(name, 'POST', base + '/biometrics', {});
+  if (name === 'preset') act('notify', 'POST', '/notify', { userId: selected, preset: v, channel: $('#f-ch')?.value || 'auto' });
   if (name === 'refund') act(name, 'POST', `${base}/payments/${v}/refund`, {});
   if (name === 'ungrant') act(name, 'DELETE', `${base}/grants/${v}`);
   if (name === 'reset' && confirm('Удалить все оплаты и прогресс этого пользователя? Отменить нельзя.')) act(name, 'POST', base + '/reset', {});

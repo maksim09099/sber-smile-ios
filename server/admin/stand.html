@@ -10,6 +10,14 @@
 <body>
   <a class="back" href="/admin">Админ-панель</a>
   <p class="login" id="login" hidden>Терминал работает после входа. <a href="/admin">Войти в админ-панель</a></p>
+  <aside class="alerts" aria-label="Уведомления на телефон">
+    <b>Уведомления на телефон</b>
+    <button type="button" data-preset="rank_down">Вас обогнали в рейтинге</button>
+    <button type="button" data-preset="nearby">Рядом терминал улыбки</button>
+    <button type="button" data-preset="museum">Проезжали мимо музея</button>
+    <button type="button" data-preset="streak">Серия сгорит сегодня</button>
+    <small id="alert-status" role="status"></small>
+  </aside>
   <main class="stage" id="stage">
     <div class="device">
       <iframe id="phone" title="Сбер Улыбка" src="/?embed=1#sber" allow="camera; microphone; geolocation"></iframe>

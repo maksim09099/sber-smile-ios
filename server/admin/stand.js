@@ -66,3 +66,13 @@ api('GET', '/overview').then(d => {
   for (const t of d.terminals.filter(x => !x.id.startsWith('gos-'))) $('#place').add(new Option(t.name, t.id));
 }).catch(() => {});
 if (phone.contentDocument?.readyState === 'complete') attach();
+// Уведомления на телефон стенда — одним нажатием, для показа жюри.
+document.querySelector('.alerts').addEventListener('click', async e => {
+  const b = e.target.closest('[data-preset]'), id = userId(), status = $('#alert-status');
+  if (!b) return;
+  if (!id) { status.textContent = 'Сначала войдите в приложение на телефоне'; return; }
+  b.disabled = true;
+  try { const r = await api('POST', '/notify', { userId: id, preset: b.dataset.preset, channel: 'auto' }); status.textContent = 'Отправлено: ' + r.title; }
+  catch (err) { status.textContent = err.message; }
+  finally { b.disabled = false; }
+});
