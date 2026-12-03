@@ -311,11 +311,30 @@ window.makeSmileScreens = function makeSmileScreens({getState, today, goalDays, 
   ];
   const opened = p => levelIndex() >= p[6] || (p[0] === 'citizen' && streak(true) >= 14);
   const privList = () => list(PRIVILEGES.map(p => prow({tone: opened(p) ? p[2] : 'miss', icon: opened(p) ? p[1] : 'lock', title: p[3], sub: opened(p) ? p[4] : `С уровня «${R.LEVELS[p[6]].name}»`}, {action: 'privilege', id: p[0], chevron: true})).join(''));
+  // Как привилегия выглядит в работе — на данных человека, где они есть.
+  function privDemo(id) {
+    const s = state(), cb = R.cashbackTotal(s, today()), ok = ic('check', 'pv-ok');
+    const gos = paidEvents().filter(e => e.category === 'utilities' && !e.refunded), gosSum = gos.reduce((t, e) => t + e.amount, 0);
+    const row = (a, b, cls = '') => `<div class="pv-row"><span>${a}</span><b class="${cls}">${b}</b></div>`;
+    switch (id) {
+      case 'support': return `<div class="pv"><div class="pv-head"><i class="pv-dot"></i><b>Поддержка Сбер Улыбки</b><small>Без очереди · отвечаем примерно за минуту</small></div>
+        <p class="pv-msg me">Оплатил улыбкой, а кэшбэк не пришёл</p><p class="pv-msg">Вижу оплату в «Кофейне на Ленина». Кэшбэк придёт в течение часа.</p></div>`;
+      case 'pension': return `<div class="pv">${row('Отправлять на накопления', '50% кэшбэка')}${row('Накопительный счёт •• 9081', `+${fmt(Math.round(cb / 2))} ₽`, 'pv-plus')}${bar(50)}<small>За последние 30 дней. Остальное — на счёт Сбер Улыбки.</small></div>`;
+      case 'tax': return `<div class="pv"><div class="pv-big">${fmt(Math.round(gosSum * 0.02))} ₽</div><small>бонусов на следующую госпошлину — 2% от платежей ЖКХ и налогов, подтверждённых улыбкой</small>${gos.length ? gos.slice(-2).reverse().map(e => row(escapeHTML(e.partner), `${fmt(e.amount)} ₽`)).join('') : row('Оплатите ЖКХ улыбкой', 'бонус придёт сюда')}</div>`;
+      case 'docs': return `<div class="pv">${row('Паспорт', `${ok}Данные актуальны`, 'pv-yes')}${row('Адрес регистрации', `${ok}Подтверждён улыбкой`, 'pv-yes')}${row('ИНН', `${ok}Привязан`, 'pv-yes')}<small>Изменились данные — обновите их улыбкой, без визита в офис.</small></div>`;
+      case 'courses': return `<div class="pv"><div class="pv-head"><b>Доступно бонусов: ${fmt(cb)} ₽</b></div>${row('Книжный на Ленина', 'до 50% бонусами')}${row('Онлайн-курсы партнёров', 'до 30% бонусами')}${row('Курсы английского', 'до 30% бонусами')}</div>`;
+      case 'installment': return `<div class="pv">${row('Смартфон у партнёра', '12 000 ₽')}<div class="pv-steps">${[1, 2, 3, 4, 5, 6].map(i => `<i class="${i === 1 ? 'on' : ''}"></i>`).join('')}</div>${row('6 платежей', 'по 2 000 ₽')}${row('Переплата', '0 ₽', 'pv-plus')}</div>`;
+      case 'citizen': return `<div class="pv"><div class="pv-head"><i class="pv-dot"></i><b>Статус «Надёжный гражданин»</b></div>${row('Обслуживание', `${ok}В приоритете`, 'pv-yes')}${row('Лимит оплаты улыбкой', `${ok}Повышен`, 'pv-yes')}${row('Оплат без нарушений', String(paidEvents().filter(e => (e.counted || 'full') === 'full' && !e.refunded).length))}</div>`;
+      case 'max': return `<div class="pv">${R.cashbackOptions(today()).slice(0, 3).map(([, title, rate]) => row(escapeHTML(title), `${rate}% → ${rate + 1}%`, 'pv-plus')).join('')}<small>Плюс 1% ко всему кэшбэку улыбкой, максимум 10%.</small></div>`;
+    }
+    return '';
+  }
   function privilege(id, fromList = false) {
     const p = PRIVILEGES.find(x => x[0] === id);
     if (!p) return null;
-    const need = R.LEVELS[p[6]], left = need.at - xp(), open = opened(p);
-    return {title: p[3], html: `<p class="p-lead">${p[5]}</p>${open ? '<p class="p-ok">Доступно на вашем уровне</p>' : bar(Math.round(xp() * 100 / need.at)) + `<p class="p-note">Ещё ${fmt(left)} XP до уровня «${need.name}»</p>`}<p class="p-note">${id === 'max' ? 'Действует на этом уровне.' : 'Услугу подключает банк.'}</p>${fromList ? btn('sheetdone', 'К привилегиям', 'p-btn') : btn('close', 'Понятно', 'p-btn')}`};
+    const need = R.LEVELS[p[6]], left = Math.max(0, need.at - xp()), open = opened(p), demo = privDemo(id);
+    return {title: p[3], html: `<p class="p-lead">${p[5]}</p>${open ? `<p class="p-ok">${ic('check', 'pv-ok')}Работает на вашем уровне</p>${demo}`
+      : `<div class="pv-lock"><span>${ic('lock')}Откроется с уровня «${need.name}»</span>${demo}</div>${bar(Math.round(xp() * 100 / need.at))}<p class="p-note">Ещё ${fmt(left)} XP до уровня «${need.name}»</p>`}${fromList ? btn('sheetdone', 'К привилегиям', 'p-btn') : btn('close', 'Понятно', 'p-btn')}`};
   }
   function levelSheet() {
     const points = xp(), i = levelIndex(), nx = R.LEVELS[i + 1];
