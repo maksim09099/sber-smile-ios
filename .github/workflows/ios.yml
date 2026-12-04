@@ -39,7 +39,9 @@ jobs:
         if: always()
         with:
           name: WKWebView-test
-          path: build/wk-result.json
+          path: |
+            build/wk-result.json
+            build/xcodebuild-sim.log
           if-no-files-found: warn
 
   usb-delivery:

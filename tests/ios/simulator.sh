@@ -1,7 +1,9 @@
 #!/bin/bash
-set -euo pipefail
+set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p build
+# Любой упавший шаг сразу виден на странице сборки (аннотация), без скачивания журнала.
+trap 'rc=$?; echo "::error title=WKWebView::Шаг упал (строка $LINENO, код $rc): $BASH_COMMAND"' ERR
 # Only this temporary project contains the synthetic camera input and reporting code.
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/smile-wk.XXXXXX")
 udid=''
@@ -29,8 +31,12 @@ runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for 
 udid=$(xcrun simctl create SmilePayQA com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max "$runtime")
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
-xcodebuild -project "$scratch/ios/App/App.xcodeproj" -scheme App -configuration Debug \
-  -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$scratch/DerivedData" build
+if ! xcodebuild -project "$scratch/ios/App/App.xcodeproj" -scheme App -configuration Debug \
+  -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$scratch/DerivedData" build > build/xcodebuild-sim.log 2>&1; then
+  tail -n 60 build/xcodebuild-sim.log
+  grep -E '(error|fatal):' build/xcodebuild-sim.log | sort -u | head -15 | while IFS= read -r line; do echo "::error title=xcodebuild::${line:0:900}"; done
+  exit 1
+fi
 xcrun simctl install "$udid" "$scratch/DerivedData/Build/Products/Debug-iphonesimulator/App.app"
 xcrun simctl launch "$udid" com.smilepay.app
 container=$(xcrun simctl get_app_container "$udid" com.smilepay.app data)
@@ -44,5 +50,5 @@ for ((i=0;i<180;i++)); do
   fi
   sleep 1
 done
-echo '::error title=WKWebView::Timed out waiting for the test result'
+echo "::error title=WKWebView::Timed out waiting for the test result; tmp: $(ls "$container/tmp" 2>&1 | tr '\n' ' ')"
 exit 1
