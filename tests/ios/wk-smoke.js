@@ -8,10 +8,29 @@
     }
   };
   let tick, requested=false;
+  // Что вернул нативный Vision: сколько кадров, за сколько мс, сколько лиц и какой поворот головы.
+  const vision={calls:0,ms:[],faces:[],pose:null,error:null};
+  const openDetector=window.polarPose.openDetector;
+  window.polarPose.openDetector=async(...args)=>{
+    const detector=await openDetector(...args);
+    const detect=detector.detectForVideo.bind(detector);
+    detector.detectForVideo=async(...frame)=>{
+      const started=performance.now();
+      try{
+        const result=await detect(...frame);
+        vision.calls++;vision.ms=[...vision.ms,Math.round(performance.now()-started)].slice(-6);
+        vision.faces=[...vision.faces,result.faceLandmarks.length].slice(-6);
+        if(result.faceLandmarks[0]?.pose)vision.pose=result.faceLandmarks[0].pose;
+        return result;
+      }catch(error){vision.error=String(error);throw error}
+    };
+    return detector;
+  };
   const diagnostics=()=>{
     const video=document.querySelector('.bio-video');
     const stage=document.querySelector('.bio-stage');
-    return {phase:stage?.dataset.phase,cause:stage?.dataset.error,requested,
+    return {phase:stage?.dataset.phase,cause:stage?.dataset.error,requested,vision,
+      status:document.querySelector('.bio-mode span')?.textContent,note:document.querySelector('.bio-camera-note')?.textContent,
       stream:video?.srcObject?.getVideoTracks().map(t=>({state:t.readyState,muted:t.muted})),
       size:[video?.videoWidth,video?.videoHeight],ready:video?.readyState,
       bridge:!!window.webkit?.messageHandlers?.smileFace,origin:location.origin};
@@ -59,7 +78,7 @@
     voice.pause();
     document.querySelector('#sheet .close').click();
     await wait(()=>stream.getTracks().every(t=>t.readyState==='ended'));
-    window.smileWKResult={ok:true,platform:navigator.userAgent,origin:location.href,video:true,landmarks:true,blankRejected:true,voice:true,stopped:true,input:'synthetic video stream',safeTop:getComputedStyle(document.querySelector('.phone-scroll')).paddingTop};
+    window.smileWKResult={ok:true,platform:navigator.userAgent,origin:location.href,video:true,landmarks:true,blankRejected:true,voice:true,stopped:true,input:'synthetic video stream',safeTop:document.querySelector('.phone-scroll')?getComputedStyle(document.querySelector('.phone-scroll')).paddingTop:null,vision};
   } catch(error) {
     window.smileWKResult={ok:false,error:String(error),diagnostics:diagnostics(),ui:document.querySelector('.bio-copy')?.textContent};
   } finally { clearInterval(tick); }
