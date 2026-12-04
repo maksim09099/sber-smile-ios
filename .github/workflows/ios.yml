@@ -24,7 +24,9 @@ jobs:
             build/SmilePay-unsigned.ipa
             build/SHA256.txt
           if-no-files-found: error
+  # Тест камеры на симуляторе пока запускается только вручную (Actions → Run workflow): на симуляторе GitHub Vision не находит лицо.
   wkwebview:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 35
     steps:
