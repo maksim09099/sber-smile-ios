@@ -43,7 +43,7 @@ container=$(xcrun simctl get_app_container "$udid" com.smilepay.app data)
 for ((i=0;i<180;i++)); do
   if [ -s "$container/tmp/wk-result.json" ]; then
     cp "$container/tmp/wk-result.json" build/
-    cat build/wk-result.json
+    cat build/wk-result.json; echo   # без перевода строки «::error» ниже склеивался с JSON и не становился аннотацией
     # Причина видна на странице сборки, без скачивания журнала.
     python3 -c 'import json,sys; r=json.load(open("build/wk-result.json")); print("" if r.get("ok") is True else "::error title=WKWebView::"+json.dumps(r,ensure_ascii=False)); sys.exit(0 if r.get("ok") is True else 1)'
     exit 0
