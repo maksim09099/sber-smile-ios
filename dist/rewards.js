@@ -86,6 +86,9 @@
     for (const d of s.bonusDays || []) out.push({ key: 'bonus', day: d, title: 'Бонус дня', sub: 'За вход', xp: 10, icon: 'gift', tone: 'green' });
     if (duoDone) out.push({ key: 'duo', day: s.duo.start, title: 'Вместе теплее', sub: 'Задание с другом', xp: 100, icon: 'people', tone: 'pink' });
     if (s.gamesWon) out.push({ key: 'game', day: s.gameDay ?? today, title: 'Северные пары', sub: 'Мини-игра', xp: 50, icon: 'game', tone: 'blue' });
+    // Мини-игры раздела «Игры»: +50 XP за первую победу дня в каждой игре.
+    const MINI = { pairs: 'Пары карточек', wordle: 'Слово дня', blocks: 'Льдинки', cross: 'Кроссворд', tower: 'Построй башню' };
+    for (const w of s.miniWins || []) if (MINI[w.g]) out.push({ key: 'mini-' + w.g, day: w.day, title: MINI[w.g], sub: 'Мини-игра', xp: 50, icon: 'game', tone: 'blue' });
     if (s.earnedGoal) out.push({ key: 'goal', day: s.goal?.start ?? today, title: 'Цель недели', sub: 'Личная цель', xp: 150, icon: 'target', tone: 'green' });
     for (const g of grants(s, 'xp')) out.push({ key: 'grant-' + g.id, day: g.day, title: g.title, sub: g.source === 'prize' ? 'Приз рейтинга' : 'Начисление', xp: g.amount, icon: g.source === 'prize' ? 'trophy' : 'gift', tone: 'violet' });
     return out.sort((a, b) => b.day - a.day);

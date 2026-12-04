@@ -68,11 +68,12 @@
   // Нижнее меню повторяет СберБанк Онлайн: Сбер Улыбка — третья вкладка, а не отдельное приложение.
   const tabs = [['sber','Главный','home'],['savings','Накопления','chart'],['smile','Улыбка','smile'],['payments','Платежи','arrow'],['history','История','clock']];
   // Сбер Улыбка — мини-приложение с нижним меню из макета Figma: Главная, Задания, Улыбка, Бейджи, Ещё.
-  const smilePages = new Set(['home','quests','map','smilepay','collection','profile','ranking','streak','freeze','frozen','task','txs']);
+  const smilePages = new Set(['home','quests','map','smilepay','collection','profile','ranking','streak','freeze','frozen','task','txs',
+    'games','gamelist','gtasks','gtask','gbadges','minis','grank','me','mira','glevel','gach','pairs','wordle','blocks','cross','tower']);  // игра «Мира» и профиль — game.js
   const introPages = new Set(['welcome','phone']);
   const routes = new Set([...tabs.map(t=>t[0]), ...smilePages, ...introPages, 'bank']);
   // Старые адреса из прошлых версий прототипа ведут на новые экраны.
-  const legacy = {smile: 'home', login: 'home', setup: 'phone'};
+  const legacy = {smile: 'home', login: 'home', setup: 'phone', quests: 'gtasks', collection: 'gbadges', room: 'games'};  // room — старая комната Миры, теперь сразу игра
   const key = 'polarx.smile.route.2';
   const DAY = 86400000;
   const features = window.smileFeatures, catalog = window.smileCatalog, rewards = window.smileRewards;
@@ -156,6 +157,7 @@
     return !!state.duo && state.events.some(e => e.day >= state.duo.start);
   }
   const screens=window.makeSmileScreens({getState:()=>state,today,goalDays,goalDone,duoDone,btn,escapeHTML,features,catalog,rewards});
+  const mira=window.makeGameScreens({getState:()=>state,today,persist,nav,render,notify,show,close,screens,rewards,escapeHTML,catalog,duoDone});
   const bank=window.makeBankScreens({getState:()=>state,today,icon,btn,escapeHTML,fmt:screens.fmt,features,catalog,streak:()=>screens.streak(),levelName:screens.levelName,xp:()=>screens.xp()});
   window.smileGosList = bank.gosList;
   const bankViews={sber:bank.sber,savings:bank.savings,payments:bank.payments,history:bank.history,bank:bankPage};
@@ -181,7 +183,8 @@
     document.documentElement.classList.toggle('fx-mode',mini);
     if(mini){
       const prev=main.querySelector('.fx-scroll'),keep=page===renderedPage&&prev?prev.scrollTop:0;
-      main.innerHTML=`<article class="fx-app fx-page-${page}" data-page="${page}"><div class="fx-scroll ${page===renderedPage?'':'view-enter'}">${screens.view(page,page==='task'?currentTask:phoneDigits)}</div>${smilePages.has(page)?screens.tabbar(page):''}</article>`;
+      const g=mira.has(page);
+      main.innerHTML=`<article class="fx-app fx-page-${page}" data-page="${page}"><div class="fx-scroll ${page===renderedPage?'':'view-enter'}">${g?mira.view(page):screens.view(page,page==='task'?currentTask:phoneDigits)}</div>${smilePages.has(page)&&!mira.noTab(page)?mira.tabbar(page):''}</article>`;
       const box=main.querySelector('.fx-scroll');
       const mark=()=>box.classList.toggle('scrolled',box.scrollTop>4);  // под закреплённым заголовком появляется линия
       box.addEventListener('scroll',mark,{passive:true});
@@ -195,13 +198,14 @@
         <div class="phone-scroll ${page===renderedPage?'':'view-enter'}">${bankViews[page]()}</div></article>`;
     }
     renderedPage=page;
+    mira.mount(page,mini?main.querySelector('.fx-app'):null);
     if(['map','smilepay','ranking'].includes(page)&&!state.seen?.[page]){state.seen={...state.seen,[page]:true};persist();}  // «Первые шаги»
     if(page==='smilepay')mountMap();
     if(page==='map')mountBigMap();
     main.querySelectorAll('.mx-filters,.sbd-cards,.sbd-people,.sb-chips').forEach(sideScroll);
     if(page==='sber'||page==='home')maybePauseOffer();
     if(page!=='ranking'){screens.filters.city='';screens.filters.rank='me';}
-    if(page==='ranking'&&page!==lastLbPage)loadLeaderboard();
+    if((page==='ranking'||page==='grank')&&page!==lastLbPage)loadLeaderboard();
     lastLbPage=page;
     // Открыли раздел Сбер Улыбки (вкладка «Улыбка», ссылка), а вход ещё не подтверждён — просим улыбнуться.
     if(askFace){askFace=false;if(!modal.open)setTimeout(faceLogin,0);}
@@ -299,7 +303,7 @@
       state.lb=lb;
       if(cities)state.lbCities=cities;
       if(other&&city===screens.filters.city)state.lbCity=other;
-      if(!['ranking','home','quests'].includes(currentPage()))return;
+      if(!['ranking','home','grank','games','me'].includes(currentPage()))return;
       if(modal.open)lbStale=true;else render();  // под открытой шторкой обновим, когда её закроют
     }catch{}
   }
@@ -357,14 +361,14 @@
   function dropBigMap() {
     if (!bigMap) return;
     bigCam = {center: bigMap.getCenter().toArray(), zoom: bigMap.getZoom(), pitch: bigMap.getPitch(), bearing: bigMap.getBearing()};
-    bigMap.remove(); bigMap = null; mapMarkers = [];
+    bigMap.remove(); bigMap = null; mapMarkers = []; mapHL = new Set();
   }
   function addMapMarkers() {
     if (!bigMap) return;
     for (const m of mapMarkers) m.remove();
     mapMarkers = screens.mapFiltered(screens.filters.map).map(p => {
       const el = document.createElement('button');
-      el.className = 'mk mk-' + p.kind + (p.smile ? ' smile' : '');
+      el.className = 'mk mk-' + p.kind + (p.smile ? ' smile' : '') + (mapHL.has(p.id) ? ' mk-hl' : '');
       el.type = 'button';
       el.setAttribute('aria-label', p.name);
       el.innerHTML = screens.mapMarker(p, mapCounts[p.id] || 0);
@@ -373,7 +377,7 @@
     });
   }
   // Показать на карте места задания: одно — подлететь и открыть карточку; несколько — вписать все и дать список.
-  let mapFocus = null;
+  let mapFocus = null, mapHL = new Set();  // mapHL — места задания: подпрыгивают и пульсируют, пока не сменили фильтр
   function openOnMap(ids, opts = {}) {
     mapFocus = {ids, ...opts};
     if (bigMap && renderedPage === 'map') { close(); addMapMarkers(); applyMapFocus(); } else nav('map');
@@ -383,6 +387,7 @@
     mapFocus = null;
     const pts = screens.mapFiltered('all').filter(p => f.ids.includes(p.id)), slow = reducedMotion() ? 0 : 1300;
     if (!pts.length) return;
+    mapHL = new Set(pts.map(p => p.id)); addMapMarkers();
     const one = pts.length === 1 ? pts[0] : null;
     const camera = () => {
       if (!bigMap) return;
@@ -672,15 +677,25 @@
     const e = state.events.find(x => x.id === id);
     if (e) show(escapeHTML(e.partner), screens.txSheet(e));
   }
-  function duo() {
-    const d = state.duo,
-      invitation = d ? 'PX1-' + d.owner + '-' + d.id : '',
-      receipt = d ? 'PX2-' + d.owner + '-' + d.id + '-' + state.device : '';
-    const input = (action, label) => `<form class="code-form" data-code="${action}"><label class="form-label" for="pair-code">${label}</label><input id="pair-code" maxlength="90" autocomplete="off" autocapitalize="none" placeholder="Вставь код друга" required><button class="secondary block">Применить код</button><p class="small-note" role="status" id="code-status"></p></form>`;
-    const share = (c, t) => `<label class="form-label" for="share-code">${t}</label><input id="share-code" readonly value="${c}">${btn('share', 'Поделиться кодом', 'secondary block')}`;
-    let inside;
-    if (!d) inside = btn('startduo', 'Создать приглашение', 'primary block') + input('join', 'Уже есть приглашение?');else if (d.owner === state.device) inside = (duoDone() ? '<p class="p-ok">Выполнено · +100 XP</p>' : duoMine() ? share(invitation, 'Код для друга') : '<p class="group-link">Сначала заплатите улыбкой, потом сможете пригласить друга.</p>') + (d.friend ? '' : input('reply', 'Ответ друга после его оплаты'));else inside = duoMine() ? share(receipt, 'Отправь ответ создателю цели') : '<p class="group-link">Приглашение принято. Заплатите улыбкой, чтобы получить код ответа.</p>';
-    show('Вместе теплее', `<p class="p-lead">Когда каждый заплатит улыбкой, вы оба получите +100 XP. Обменяйтесь кодами в мессенджере.</p>${d ? `<p class="p-note">Ваша оплата: ${duoMine() ? 'есть' : 'ждём'}</p>` : ''}${inside}`);
+  // «Пригласить друга» — одно окно в игре и в профиле (QR-код, ссылка, условия) — game.js.
+  function duo() { mira.invite(); }
+  // Код из ссылки-приглашения: PX1 — приглашение друга, PX2 — ответ друга после его оплаты.
+  // Код игрока — 12 hex-символов; у демо-аккаунтов id устройства другой — тогда свой ключ (как в game.js).
+  const myKey = () => /^[a-f0-9]{12}$/.test(state.device || '') ? state.device : (state.duoKey || (state.duoKey = randomID()));
+  function applyDuoCode(code) {
+    const parts = String(code || '').trim().split('-'), [version, owner, id, peer] = parts, me = myKey();
+    const valid = s => /^[a-f0-9]{12}$/.test(s || '');
+    const d = state.duo, mineOpen = d && (d.owner === me || d.owner === state.device) && !d.friend;  // своё приглашение ещё никто не принял
+    if (parts.length === 3 && version === 'PX1' && d && d.owner === owner && d.id === id) return 'same';
+    if (parts.length === 3 && version === 'PX1' && valid(owner) && valid(id) && owner !== me && (!d || mineOpen)) {
+      state.duo = {id, owner, start: today(), friend: true};
+      return 'join';
+    }
+    if (parts.length === 4 && version === 'PX2' && owner === me && d?.owner === me && id === d.id && valid(peer) && peer !== owner) {
+      d.friend = true;
+      return 'reply';
+    }
+    return '';
   }
   const official = 'https://www.sberbank.ru/ru/person/payments/sberpay/oplata-ulybkoi';
   const qrInfo = 'https://www.sberbank.ru/ru/aktivniy_vozrast/blog/finance/kak-oplachivat-pokupki-sberkartoi-s-pomoshyu-smartfona-kuarkoda-i-ulibki';
@@ -748,28 +763,7 @@
     }
     if (!form.dataset.code) return;
     e.preventDefault();
-    const parts = $('#pair-code').value.trim().split('-');
-    const [version, owner, id, peer] = parts;
-    const valid = s => /^[a-f0-9]{12}$/.test(s || '');
-    if (form.dataset.code === 'join' && parts.length === 3 && version === 'PX1' && valid(owner) && valid(id) && owner !== state.device && !state.duo) {
-      state.duo = {
-        id,
-        owner,
-        start: today(),
-        friend: true
-      };
-      persist();
-      render();
-      duo();
-      return;
-    }
-    if (form.dataset.code === 'reply' && parts.length === 4 && version === 'PX2' && owner === state.device && id === state.duo?.id && valid(peer) && peer !== owner) {
-      state.duo.friend = true;
-      persist();
-      render();
-      duo();
-      return;
-    }
+    if (applyDuoCode($('#pair-code').value)) { persist(); render(); duo(); return; }
     $('#code-status').textContent = 'Проверь код: он должен быть от друга и относиться к этой цели.';
   });
   const modal = $('#sheet'),
@@ -1014,7 +1008,7 @@
         document.querySelector('.p-mapx')?.classList.toggle('sat', mapStyle === 'satellite');
         notify(mapStyle === 'satellite' ? 'Спутник' : 'Улицы в 3D'); break;
       case 'mapfilter':
-        screens.filters.map = id;
+        screens.filters.map = id; mapHL = new Set();
         document.querySelectorAll('.mx-filters button').forEach(b => {
           const on = b.dataset.id === id;
           b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
@@ -1268,6 +1262,14 @@
   window.addEventListener('pagehide', () => {
     if (stopRegistration && modal.open) close();
   });
+  // Открыли по ссылке-приглашению из QR-кода: задание «Вместе теплее» становится общим с другом.
+  if (boot.has('duo')) {
+    const r = applyDuoCode(boot.get('duo'));
+    boot.delete('duo');
+    history.replaceState(null, '', location.pathname + (String(boot) ? '?' + boot : '') + location.hash);
+    if (r) setTimeout(() => { duo(); notify(r === 'reply' ? 'Друг заплатил улыбкой — задание засчитано' : 'Приглашение принято'); }, 400);
+    else setTimeout(() => notify('Это приглашение уже не подходит'), 400);
+  }
   persist();
   render();
   // Есть сервер и сессия — подтягиваем данные и включаем уведомления.

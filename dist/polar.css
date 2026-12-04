@@ -449,6 +449,14 @@ html #sheet .p-result h2{padding:0!important;text-align:center}
 .mk-smile{position:absolute;left:-9px;top:-9px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--green);color:#fff}
 .mk-smile .fx-ic{width:15px;height:15px}
 .mk-count{position:absolute;right:-8px;top:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#D93025;color:#fff;font:700 12px/20px var(--p-font);font-style:normal;text-align:center}
+.mk.mk-hl{z-index:3}
+.mk.mk-hl .mk-b{width:48px;height:48px;border-width:3px;border-color:var(--green);box-shadow:0 6px 16px rgba(16,41,29,.3)}
+.mk.mk-hl > :is(.mk-b,.mk-badge,.mk-smile,.mk-count){animation:mk-hop 1.4s cubic-bezier(.3,0,.3,1) infinite}
+.mk.mk-hl .mk-b .fx-ic{width:25px;height:25px}
+.mk.mk-hl::before{content:'';position:absolute;left:50%;bottom:0;width:56px;height:22px;margin-left:-28px;border-radius:50%;background:rgba(33,160,56,.45);animation:mk-ring 1.4s ease-out infinite;z-index:-2}
+@keyframes mk-hop{0%,100%{transform:translateY(0)}35%{transform:translateY(-12px)}60%{transform:translateY(0)}75%{transform:translateY(-4px)}}
+@keyframes mk-ring{0%{transform:scale(.4);opacity:1}100%{transform:scale(2.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.mk.mk-hl > *,.mk.mk-hl::before{animation:none}}
 .mx-card-head{display:flex;align-items:center;gap:14px;margin-bottom:10px}
 html.fx-mode #sheet .mx-card-head h2{margin:0;font:700 20px/26px var(--p-font)}
 .mx-card-head small{color:var(--text2);font:400 14px/18px var(--p-font)}
